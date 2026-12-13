@@ -10,6 +10,8 @@
  */
 package dev.jcputney.elearning.parser.output.metadata.cmi5;
 
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.Nulls;
 import com.fasterxml.jackson.databind.JsonNode;
 import dev.jcputney.elearning.parser.enums.ModuleEditionType;
 import dev.jcputney.elearning.parser.enums.ModuleType;
@@ -535,6 +537,7 @@ public class Cmi5Metadata extends BaseModuleMetadata<Cmi5Manifest> {
    *
    * @param courseContextTemplate the structured course context template
    */
+  @JsonSetter(nulls = Nulls.SKIP)
   public void setCourseContextTemplate(JsonNode courseContextTemplate) {
     this.courseContextTemplate = copyJsonNode(courseContextTemplate);
   }
