@@ -12,6 +12,8 @@ package dev.jcputney.elearning.parser.input.cmi5;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.Nulls;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
@@ -414,6 +416,7 @@ public final class AU implements Serializable {
    *
    * @param contextTemplate the structured context template extension
    */
+  @JsonSetter(nulls = Nulls.SKIP)
   public void setContextTemplate(JsonNode contextTemplate) {
     this.contextTemplate = contextTemplate;
   }
