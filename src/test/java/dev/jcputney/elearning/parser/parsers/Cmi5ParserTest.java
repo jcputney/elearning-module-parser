@@ -16,6 +16,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import dev.jcputney.elearning.parser.enums.ModuleType;
 import dev.jcputney.elearning.parser.exception.ModuleException;
 import dev.jcputney.elearning.parser.impl.access.LocalFileAccess;
@@ -33,6 +35,8 @@ import java.nio.file.Path;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Comprehensive tests for the Cmi5Parser class.
@@ -458,6 +462,7 @@ public class Cmi5ParserTest {
     Cmi5Parser parser = new Cmi5Parser(new LocalFileAccess(tempDir.toString()));
     Cmi5Metadata metadata = (Cmi5Metadata) parser.parseAndValidate().metadata();
 
+    assertMetadataRoundTrip(metadata);
     JsonNode courseContextTemplate = metadata.getCourseContextTemplate();
     assertNotNull(courseContextTemplate);
     assertEquals("https://example.com/context-course/grouping",
@@ -521,5 +526,28 @@ public class Cmi5ParserTest {
 
     Cmi5Parser parser = new Cmi5Parser(new LocalFileAccess(tempDir.toString()));
     assertThrows(ModuleException.class, parser::parseOnly);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"masteryscore_framed", "pre_post_test_framed"})
+  void absentContextTemplatesStayAbsentAfterJsonRoundTrip(String fixture) throws Exception {
+    var parser = new Cmi5Parser(new LocalFileAccess(BASE_MODULE_PATH + "/" + fixture));
+    var metadata = (Cmi5Metadata) parser.parseAndValidate().metadata();
+    var restored = assertMetadataRoundTrip(metadata);
+
+    assertNull(restored.getCourseContextTemplate());
+    assertNull(restored.getManifest().getCourse().getContextTemplate());
+    assertEquals(Map.of(), restored.getAssignableUnitContextTemplates());
+  }
+
+  private Cmi5Metadata assertMetadataRoundTrip(Cmi5Metadata metadata) throws IOException {
+    var mapper = new ObjectMapper().registerModule(new JavaTimeModule());
+    String json = mapper.writeValueAsString(metadata);
+    var restored = mapper.readValue(json, Cmi5Metadata.class);
+    assertEquals(metadata, restored);
+    assertEquals(metadata.hashCode(), restored.hashCode());
+    String restoredJson = mapper.writeValueAsString(restored);
+    assertEquals(mapper.readTree(json), mapper.readTree(restoredJson));
+    return restored;
   }
 }
