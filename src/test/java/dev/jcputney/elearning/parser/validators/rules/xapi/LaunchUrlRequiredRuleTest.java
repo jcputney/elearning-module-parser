@@ -62,6 +62,7 @@ class LaunchUrlRequiredRuleTest {
     assertThat(result.getErrors().get(0).code()).isEqualTo("XAPI_MISSING_LAUNCH_URL");
     assertThat(result.getErrors().get(0).message())
         .isEqualTo("xAPI package must have a launch URL");
+    assertThat(result.getErrors().get(0).suggestedFix()).contains("first activity");
   }
 
   @Test
