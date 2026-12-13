@@ -18,8 +18,8 @@ import dev.jcputney.elearning.parser.validators.rules.ValidationRule;
 /**
  * Validates that an xAPI package has a launch URL.
  *
- * <p>According to xAPI specification, at least one activity must have a launch attribute
- * that serves as the entry point for the learning experience.</p>
+ * <p>The parser uses the first activity for launch. A launch URL on a later activity
+ * cannot supply the entry point for the first activity.</p>
  *
  * <p>This rule defers validation when the activities list is null or empty, as that is
  * handled by {@link ActivitiesRequiredRule}.</p>
@@ -58,7 +58,7 @@ public class LaunchUrlRequiredRule implements ValidationRule<TincanManifest> {
               "XAPI_MISSING_LAUNCH_URL",
               "xAPI package must have a launch URL",
               "tincan.xml/activities/activity",
-              "Ensure at least one activity has a launch attribute"
+              "Provide a nonblank launch element on the first activity"
           )
       );
     }

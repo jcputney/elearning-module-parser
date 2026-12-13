@@ -107,11 +107,7 @@ import software.amazon.awssdk.services.s3.model.ListObjectsV2Response;
 /**
  * Standalone runner for parsing one or many eLearning modules from S3 or local storage.
  *
- * <p>Lives in {@code src/test/java} so it is not packaged with the main artifact, but it is not a
- * JUnit test. Invoke with:
- * {@code mvn -q -Dexec.mainClass=dev.jcputney.elearning.parser.tools.ModuleBatchRunner exec:java
- * --
- * <args>}.
+ * <p>Run this main class on the test classpath. See the README for a local batch example.
  */
 @SuppressWarnings("OptionalUsedAsFieldOrParameterType")
 public final class ModuleBatchRunner {
