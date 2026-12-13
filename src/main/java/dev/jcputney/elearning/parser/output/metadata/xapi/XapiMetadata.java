@@ -27,7 +27,7 @@ import org.apache.commons.lang3.builder.HashCodeBuilder;
 /**
  * Metadata for xAPI/TinCan packaged modules.
  *
- * <p>TinCan packages contain a single activity and always have xAPI enabled.
+ * <p>TinCan packages use the first activity for launch and always have xAPI enabled.
  * They do not support multiple launchable units.</p>
  */
 public class XapiMetadata extends ModuleMetadata<TincanManifest> {
@@ -81,7 +81,8 @@ public class XapiMetadata extends ModuleMetadata<TincanManifest> {
   public XapiMetadata(TincanManifest manifest) {
     super(manifest, ModuleType.XAPI, ModuleEditionType.XAPI, true);
     Optional
-        .ofNullable(getFirstActivity(manifest))
+        .ofNullable(manifest)
+        .flatMap(TincanManifest::launchActivity)
         .ifPresent(activity -> {
           this.launchActivityId = activity.getId();
           this.launchActivityUrl = activity.getLaunch();
@@ -89,15 +90,6 @@ public class XapiMetadata extends ModuleMetadata<TincanManifest> {
           this.localizedNames.putAll(toLanguageMap(activity.getNames()));
           this.localizedDescriptions.putAll(toLanguageMap(activity.getDescriptions()));
         });
-  }
-
-  private static TincanActivity getFirstActivity(TincanManifest manifest) {
-    return Optional
-        .ofNullable(manifest)
-        .map(TincanManifest::getActivities)
-        .filter(activities -> !activities.isEmpty())
-        .map(activities -> activities.get(0))
-        .orElse(null);
   }
 
   private static Map<String, String> toLanguageMap(List<SimpleLangString> values) {
