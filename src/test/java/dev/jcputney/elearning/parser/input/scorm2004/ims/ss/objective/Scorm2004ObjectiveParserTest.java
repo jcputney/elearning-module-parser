@@ -367,4 +367,57 @@ public class Scorm2004ObjectiveParserTest {
     assertEquals(1, list.size());
     return list.get(0);
   }
+
+  @Test
+  void restoresBothNamespacesAtEachPlacementWithPositionalFallback() throws Exception {
+    // The first child lacks an ID. The second ID differs after XML token normalization.
+    String xml = buildManifest(objectives("parent"))
+        .replace("</item>", """
+            <item><imsss:sequencing>%s</imsss:sequencing></item>
+            <item identifier="two  words"><imsss:sequencing>%s</imsss:sequencing></item>
+            </item>
+            """.formatted(objectives("first"), objectives("second")))
+        .replace("</organization>", """
+            <imsss:sequencing>%s</imsss:sequencing>
+            </organization>
+            """.formatted(objectives("org")))
+        .replace("</manifest>", """
+            <imsss:sequencingCollection>
+              <imsss:sequencing ID="shared">%s</imsss:sequencing>
+            </imsss:sequencingCollection>
+            </manifest>
+            """.formatted(objectives("shared")));
+    var parser = new Scorm2004Parser(new InMemoryFileAccess(zipWithManifest(xml)));
+    var manifest = parser.parseManifest(Scorm2004Parser.MANIFEST_FILE);
+    var organization = manifest.getOrganizations().getDefault();
+    var parent = organization.getItems().get(0);
+    assertTargets(organization.getSequencing(), "org");
+    assertTargets(parent.getSequencing(), "parent");
+    assertEquals("two words", parent.getItems().get(1).getIdentifier());
+    assertTargets(parent.getItems().get(0).getSequencing(), "first");
+    assertTargets(parent.getItems().get(1).getSequencing(), "second");
+    assertTargets(onlyElement(manifest.getSequencingCollection().getSequencingList()), "shared");
+  }
+
+  private String objectives(String target) {
+    return """
+        <imsss:objectives>
+          <imsss:primaryObjective objectiveID="local">
+            <imsss:mapInfo targetObjectiveID="ims-%1$s"/>
+          </imsss:primaryObjective>
+        </imsss:objectives>
+        <adlseq:objectives>
+          <adlseq:objective objectiveID="local">
+            <adlseq:mapInfo targetObjectiveID="adl-%1$s"/>
+          </adlseq:objective>
+        </adlseq:objectives>
+        """.formatted(target);
+  }
+
+  private void assertTargets(Sequencing sequencing, String target) {
+    var primary = sequencing.getObjectives().getPrimaryObjective();
+    assertEquals("ims-" + target, onlyElement(primary.getMapInfo()).getTargetObjectiveID());
+    var adl = onlyElement(sequencing.getAdlObjectives().getObjectiveList());
+    assertEquals("adl-" + target, onlyElement(adl.getMapInfoList()).getTargetObjectiveID());
+  }
 }
