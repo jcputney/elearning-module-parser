@@ -19,11 +19,14 @@ import dev.jcputney.elearning.parser.impl.factory.DefaultModuleParserFactory;
 import dev.jcputney.elearning.parser.output.ModuleMetadata;
 import dev.jcputney.elearning.parser.output.metadata.scorm2004.Scorm2004Metadata;
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class Scorm2004AdlExtractionTest {
 
@@ -86,5 +89,38 @@ class Scorm2004AdlExtractionTest {
     assertThat(cm.get("choice")).isFalse();
     assertThat(cm.get("forwardOnly")).isFalse();
     assertThat(cm.get("choiceExit")).isFalse();
+  }
+
+  @Test
+  void extractsThirdEditionTextThreshold(@TempDir Path directory) throws Exception {
+    Files.writeString(directory.resolve("imsmanifest.xml"), """
+        <manifest identifier="M" xmlns="http://www.imsglobal.org/xsd/imscp_v1p1"
+                  xmlns:adlcp="http://www.adlnet.org/xsd/adlcp_v1p3">
+          <metadata>
+            <schema>ADL SCORM</schema>
+            <schemaversion>2004 3rd Edition</schemaversion>
+          </metadata>
+          <organizations default="org">
+            <organization identifier="org">
+              <title>Course</title>
+              <item identifier="item" identifierref="res">
+                <title>Lesson</title>
+                <adlcp:completionThreshold>0.75</adlcp:completionThreshold>
+              </item>
+            </organization>
+          </organizations>
+          <resources>
+            <resource identifier="res" type="webcontent" adlcp:scormType="sco" href="index.html"/>
+          </resources>
+        </manifest>
+        """);
+    Files.writeString(directory.resolve("index.html"), "<html/>");
+    var parser = new Scorm2004Parser(new LocalFileAccess(directory.toString()));
+    var metadata = (Scorm2004Metadata) parser.parseAndValidate().metadata();
+
+    assertThat(metadata.getCompletionThresholds().get("item"))
+        .containsEntry("minProgressMeasure", new BigDecimal("0.7500"))
+        .containsEntry("completedByMeasure", true)
+        .containsEntry("progressWeight", BigDecimal.ONE);
   }
 }
