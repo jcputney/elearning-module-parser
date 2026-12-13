@@ -16,6 +16,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.fasterxml.jackson.dataformat.xml.annotation.JacksonXmlProperty;
+import com.fasterxml.jackson.dataformat.xml.annotation.JacksonXmlText;
 import dev.jcputney.elearning.parser.input.common.PercentType;
 import dev.jcputney.elearning.parser.input.common.PercentTypeDeserializer;
 import dev.jcputney.elearning.parser.input.common.PercentTypeSerializer;
@@ -91,6 +92,21 @@ public final class CompletionThreshold implements Serializable {
    */
   public CompletionThreshold() {
     // no-op
+  }
+
+  // Earlier editions express the threshold as decimal element text. An explicit
+  // threshold enables measure-based completion, with the default progress weight.
+  @JacksonXmlText
+  private void setTextThreshold(String text) {
+    if (text == null || text.isBlank()) {
+      return;
+    }
+    String decimal = text.trim();
+    if (!decimal.matches("[+-]?(?:[0-9]+(?:[.][0-9]*)?|[.][0-9]+)")) {
+      throw new IllegalArgumentException("Expected a decimal completion threshold");
+    }
+    minProgressMeasure = new MeasureType(PercentType.parse(decimal).value());
+    completedByMeasure = true;
   }
 
   /**

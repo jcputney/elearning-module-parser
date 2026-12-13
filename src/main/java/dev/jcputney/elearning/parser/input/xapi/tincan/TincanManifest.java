@@ -70,6 +70,17 @@ public class TincanManifest implements PackageManifest {
   }
 
   /**
+   * Selects the first activity even when a later activity supplies a launch URL.
+   *
+   * @return the launch activity, or empty if the first activity is absent
+   */
+  @JsonIgnore
+  public Optional<TincanActivity> launchActivity() {
+    return activities == null || activities.isEmpty()
+        ? Optional.empty() : Optional.ofNullable(activities.get(0));
+  }
+
+  /**
    * Returns the title from the first activity.
    *
    * @return the activity name, or null if no activities
@@ -77,10 +88,7 @@ public class TincanManifest implements PackageManifest {
   @Override
   @JsonIgnore
   public String getTitle() {
-    return Optional
-        .ofNullable(activities)
-        .filter(list -> !list.isEmpty())
-        .map(list -> list.get(0))
+    return launchActivity()
         .map(TincanActivity::getName)
         .orElse(null);
   }
@@ -93,10 +101,7 @@ public class TincanManifest implements PackageManifest {
   @Override
   @JsonIgnore
   public String getDescription() {
-    return Optional
-        .ofNullable(activities)
-        .filter(list -> !list.isEmpty())
-        .map(list -> list.get(0))
+    return launchActivity()
         .map(TincanActivity::getDescription)
         .orElse(null);
   }
@@ -109,10 +114,7 @@ public class TincanManifest implements PackageManifest {
   @Override
   @JsonIgnore
   public String getLaunchUrl() {
-    return Optional
-        .ofNullable(activities)
-        .filter(list -> !list.isEmpty())
-        .map(list -> list.get(0))
+    return launchActivity()
         .map(TincanActivity::getLaunch)
         .orElse(null);
   }
@@ -125,10 +127,7 @@ public class TincanManifest implements PackageManifest {
   @Override
   @JsonIgnore
   public String getIdentifier() {
-    return Optional
-        .ofNullable(activities)
-        .filter(list -> !list.isEmpty())
-        .map(list -> list.get(0))
+    return launchActivity()
         .map(TincanActivity::getId)
         .orElse(null);
   }
