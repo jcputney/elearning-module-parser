@@ -83,14 +83,21 @@ try(ZipFileAccess access = new ZipFileAccess("path/to/module.zip")) {
   organization tree, prerequisites, and mastery data.
 - **SCORM 2004**: detected via `imsmanifest.xml` with SCORM 2004 namespaces; surfaces edition
   details, sequencing, rollup rules, and delivery controls.
+  A decimal `adlcp:completionThreshold` such as `0.75` enables measure-based completion at
+  that value with a progress weight of 1. Attribute-based thresholds retain their own settings.
 - **AICC**: detected by a `.crs` descriptor containing a `[Course]` section; parses assignable units
   and prerequisite graphs.
 - **cmi5**: detected by the presence of `cmi5.xml`; provides AU metadata, move-on criteria,
   mastery scores, launch methods, activity types, launch parameters, AU entitlement keys, and
   any course/AU-scoped `contextTemplate` extension data present in the manifest.
-- **xAPI/TinCan**: detected by the presence of `tincan.xml`; parses activity definitions, launch
-  activity ids, launch URLs, activity types, and localized name/description metadata for Tin Can
-  API packages.
+  Absent course and AU context templates remain Java `null` after a JSON round trip.
+- **xAPI/TinCan** uses the first activity in `tincan.xml` for the launch URL, identifier,
+  activity type, and localized names and descriptions. The parser retains all activities.
+  A later activity cannot supply a missing launch URL for the first.
+
+Both SCORM editions load external metadata even when resource file checks are disabled (the
+default). Enable checks with `-Delearning.parser.validateFileExists=true`. A file without an
+`href` is marked as missing when checks are enabled.
 
 ## Usage
 
@@ -251,6 +258,24 @@ Guidelines:
 - Follows the repository `.editorconfig` (2-space indentation, 100-character lines)
 - Tests use JUnit 5 and jqwik; integration fixtures live under `src/test/resources/modules`
 - Pull requests should include updated tests and pass CI
+
+### Local batch comparison
+
+Run the standalone test-classpath runner from the project root on Linux or macOS.
+It recursively processes ZIP files and writes one row per archive.
+
+```bash
+out=$(mktemp -d)
+./mvnw test-compile dependency:build-classpath -Dmdep.outputFile="$out/cp"
+java -Xmx6g -cp "target/test-classes:target/classes:$(cat "$out/cp")" \
+  dev.jcputney.elearning.parser.ModuleBatchRunner \
+  --mode local --local-dir "$HOME/SCORM Modules" --concurrency 4 \
+  --output csv --output-file "$out/modules.csv"
+```
+
+The runner exits with status 1 if any archive fails. Compare rows by `LOCATION` because workers
+can finish in different orders. Check `JSON PARSED` separately. A successful parse can still
+have a metadata mismatch after JSON serialization and deserialization.
 
 ## Acknowledgments
 
