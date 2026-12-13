@@ -15,6 +15,8 @@ import com.fasterxml.jackson.dataformat.xml.XmlMapper;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
+import java.util.Arrays;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -57,5 +59,20 @@ class TincanManifestTest {
   void shouldReturnZeroDuration() {
     TincanManifest manifest = new TincanManifest();
     assertThat(manifest.getDuration()).isEqualTo(Duration.ZERO);
+  }
+
+  @Test
+  void doesNotSkipAnAbsentFirstActivity() {
+    TincanManifest manifest = new TincanManifest();
+    assertThat(manifest.launchActivity()).isEmpty();
+    manifest.setActivities(List.of());
+    assertThat(manifest.launchActivity()).isEmpty();
+
+    TincanActivity later = new TincanActivity();
+    later.setId("later");
+    manifest.setActivities(Arrays.asList(null, later));
+    assertThat(manifest.launchActivity()).isEmpty();
+    assertThat(manifest.getIdentifier()).isNull();
+    assertThat(manifest.getActivities()).hasSize(2);
   }
 }
