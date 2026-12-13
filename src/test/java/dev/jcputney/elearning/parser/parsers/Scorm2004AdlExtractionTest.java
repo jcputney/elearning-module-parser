@@ -87,4 +87,16 @@ class Scorm2004AdlExtractionTest {
     assertThat(cm.get("forwardOnly")).isFalse();
     assertThat(cm.get("choiceExit")).isFalse();
   }
+
+  @Test
+  void extractsThirdEditionTextThreshold() throws Exception {
+    String path = "src/test/resources/modules/scorm2004/TextThreshold_SCORM20043rdEdition";
+    var parser = new Scorm2004Parser(new LocalFileAccess(path));
+    var metadata = (Scorm2004Metadata) parser.parseAndValidate().metadata();
+
+    assertThat(metadata.getCompletionThresholds().get("item"))
+        .containsEntry("minProgressMeasure", new BigDecimal("0.7500"))
+        .containsEntry("completedByMeasure", true)
+        .containsEntry("progressWeight", BigDecimal.ONE);
+  }
 }

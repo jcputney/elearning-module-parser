@@ -25,6 +25,7 @@ import org.mockito.MockitoAnnotations;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -171,5 +172,23 @@ class XapiParserTest {
         .containsEntry("en-US", "Launch description")
         .containsEntry("fr-FR", "Description de lancement");
     assertThat(metadata.getActivities()).hasSize(2);
+  }
+
+  @Test
+  void rejectsMissingFirstLaunchEvenWhenLaterActivityHasOne() throws Exception {
+    String xml = """
+        <tincan xmlns="http://projecttincan.com/tincan.xsd">
+          <activities>
+            <activity id="overview"><name>Overview</name></activity>
+            <activity id="course"><name>Course</name><launch>start.html</launch></activity>
+          </activities>
+        </tincan>
+        """;
+    when(mockFileAccess.getFileContents("tincan.xml"))
+        .thenReturn(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
+
+    assertThatThrownBy(() -> new XapiParser(mockFileAccess).parseAndValidate())
+        .isInstanceOf(ModuleParsingException.class)
+        .hasMessageContaining("XAPI_MISSING_LAUNCH_URL");
   }
 }
