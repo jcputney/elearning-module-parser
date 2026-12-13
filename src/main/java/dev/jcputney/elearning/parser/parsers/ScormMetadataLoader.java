@@ -23,11 +23,13 @@ import dev.jcputney.elearning.parser.input.scorm2004.ims.cp.Scorm2004Item;
 import dev.jcputney.elearning.parser.input.scorm2004.ims.cp.Scorm2004Organization;
 import dev.jcputney.elearning.parser.input.scorm2004.ims.cp.Scorm2004Resource;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import javax.xml.stream.XMLStreamException;
 
 /** Loads external metadata in manifest, resource, then organization order for both editions. */
@@ -83,7 +85,11 @@ final class ScormMetadataLoader {
 
   private <F> void checkFiles(List<F> files, Function<F, String> href,
       BiConsumer<F, Boolean> setExists) {
-    List<String> paths = files.stream().map(href).filter(Objects::nonNull).toList();
+    // Preserve the mutable batch that both editions supplied to custom providers.
+    List<String> paths = files.stream()
+        .map(href)
+        .filter(Objects::nonNull)
+        .collect(Collectors.toCollection(ArrayList::new));
     Map<String, Boolean> results = paths.isEmpty()
         ? Map.of() : parser.moduleFileProvider.fileExistsBatch(paths);
     for (F file : files) {

@@ -132,7 +132,12 @@ class ScormExternalMetadataTest {
           </resources>
         </manifest>
         """.formatted(namespace, adlcp);
-    when(provider.fileExistsBatch(PATHS)).thenReturn(Map.of("index.html", true));
+    when(provider.fileExistsBatch(PATHS)).thenAnswer(call -> {
+      // Custom providers can sort their batch in place before checking the paths.
+      List<String> paths = call.getArgument(0);
+      paths.sort(String::compareTo);
+      return Map.of("index.html", true);
+    });
     when(provider.fileExists(anyString())).thenReturn(true);
     when(provider.getFileContents(anyString())).thenAnswer(call -> {
       String content = "imsmanifest.xml".equals(call.getArgument(0)) ? xml : "<lom/>";
