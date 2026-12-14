@@ -110,6 +110,19 @@ public class XapiMetadata extends ModuleMetadata<TincanManifest> {
   }
 
   /**
+   * Returns the first activity's launch URLs by language. Untagged launches use "und".
+   * A later launch for the same language replaces the earlier entry in this map only.
+   *
+   * @return an immutable language map
+   */
+  public Map<String, String> getLocalizedLaunches() {
+    return Optional.ofNullable(getManifest())
+        .flatMap(TincanManifest::launchActivity)
+        .map(activity -> Map.copyOf(toLanguageMap(activity.getLaunches())))
+        .orElseGet(Map::of);
+  }
+
+  /**
    * TinCan packages always have a single activity, so this always returns false.
    *
    * @return false

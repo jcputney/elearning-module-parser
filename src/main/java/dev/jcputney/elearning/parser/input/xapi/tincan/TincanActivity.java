@@ -12,10 +12,12 @@ package dev.jcputney.elearning.parser.input.xapi.tincan;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.dataformat.xml.annotation.JacksonXmlElementWrapper;
 import com.fasterxml.jackson.dataformat.xml.annotation.JacksonXmlProperty;
 import dev.jcputney.elearning.parser.input.xapi.types.SimpleLangString;
 import java.util.List;
+import java.util.Map;
 import org.apache.commons.lang3.builder.EqualsBuilder;
 import org.apache.commons.lang3.builder.HashCodeBuilder;
 
@@ -72,6 +74,19 @@ public class TincanActivity {
   @JacksonXmlElementWrapper(useWrapping = false)
   @JacksonXmlProperty(localName = "launch")
   private List<SimpleLangString> launches;
+
+  @JacksonXmlProperty(localName = "extensions", namespace = ExtensionReader.NAMESPACE)
+  @JsonDeserialize(using = ExtensionReader.class)
+  private Map<String, String> extensions = Map.of();
+
+  /**
+   * Returns text extensions in the eLearnKit Tin Can namespace, keyed by extension IRI.
+   *
+   * @return immutable extension values, empty for ordinary Tin Can packages
+   */
+  public Map<String, String> getExtensions() {
+    return extensions == null ? Map.of() : extensions;
+  }
 
   /**
    * Default no-argument constructor.
@@ -243,6 +258,7 @@ public class TincanActivity {
         .append(getNames(), that.getNames())
         .append(getDescriptions(), that.getDescriptions())
         .append(getLaunches(), that.getLaunches())
+        .append(getExtensions(), that.getExtensions())
         .isEquals();
   }
 
@@ -254,6 +270,7 @@ public class TincanActivity {
         .append(getNames())
         .append(getDescriptions())
         .append(getLaunches())
+        .append(getExtensions())
         .toHashCode();
   }
 }

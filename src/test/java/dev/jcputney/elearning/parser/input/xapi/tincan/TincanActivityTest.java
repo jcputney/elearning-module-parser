@@ -11,6 +11,7 @@
 
 package dev.jcputney.elearning.parser.input.xapi.tincan;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.dataformat.xml.XmlMapper;
 import org.junit.jupiter.api.Test;
 
@@ -38,5 +39,27 @@ class TincanActivityTest {
     assertThat(activity.getName()).isEqualTo("Test Activity");
     assertThat(activity.getDescription()).isEqualTo("Test description");
     assertThat(activity.getLaunch()).isEqualTo("index.html");
+  }
+
+  @Test
+  void keepsNamespacedExtensionsAcrossJsonRoundTrips() throws Exception {
+    String source = """
+        <activity xmlns:e="https://elearnkit.dev/ns/tincan">
+          <e:extensions>
+            <e:extension key="https://example.org/topic">Maps</e:extension>
+            <e:extension key=" https://example.org/topic "> Route  maps </e:extension>
+          </e:extensions>
+        </activity>
+        """;
+    var xml = new XmlMapper();
+    var activity = xml.readValue(source, TincanActivity.class);
+    assertThat(activity.getExtensions()).containsOnlyKeys("https://example.org/topic")
+        .containsEntry("https://example.org/topic", "Route  maps");
+    var json = new ObjectMapper();
+    assertThat(json.readValue(json.writeValueAsBytes(activity), TincanActivity.class))
+        .isEqualTo(activity);
+
+    var foreign = source.replace("e:extensions", "extensions");
+    assertThat(xml.readValue(foreign, TincanActivity.class).getExtensions()).isEmpty();
   }
 }
