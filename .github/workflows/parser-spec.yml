@@ -1,0 +1,30 @@
+name: Parser specification
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  parity:
+    name: Shared parser cases
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: elearnkit/parser-spec
+          ref: 9321dd071229ba9ba37f3c1b4e547aa37f115452 # 0.1.0-draft.1
+          path: _spec
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: |
+          python3 -m venv _spec/.venv
+          source _spec/.venv/bin/activate
+          python3 -m pip install -r _spec/requirements.txt
+          ./scripts/check-parser-spec.sh _spec
