@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.jcputney.elearning.parser.exception.ManifestParseException;
 import dev.jcputney.elearning.parser.exception.ModuleParsingException;
 import dev.jcputney.elearning.parser.impl.access.InMemoryFileAccess;
@@ -24,12 +25,15 @@ import dev.jcputney.elearning.parser.input.scorm2004.Scorm2004Manifest;
 import dev.jcputney.elearning.parser.input.scorm2004.adl.sequencing.ADLObjective;
 import dev.jcputney.elearning.parser.input.scorm2004.adl.sequencing.ADLObjectives;
 import dev.jcputney.elearning.parser.input.scorm2004.adl.sequencing.MapInfo;
+import dev.jcputney.elearning.parser.input.scorm2004.ims.cp.Scorm2004Item;
+import dev.jcputney.elearning.parser.input.scorm2004.ims.cp.Scorm2004Organization;
 import dev.jcputney.elearning.parser.input.scorm2004.ims.ss.sequencing.Sequencing;
 import dev.jcputney.elearning.parser.output.metadata.scorm2004.Scorm2004Metadata;
 import dev.jcputney.elearning.parser.parsers.Scorm2004Parser;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.zip.ZipEntry;
@@ -144,6 +148,90 @@ public class Scorm2004ObjectiveParserTest {
         mapping.getTargetObjectiveID());
     assertTrue(mapping.isWriteSatisfiedStatus());
     assertFalse(mapping.isWriteNormalizedMeasure());
+  }
+
+  @Test
+  void globalTargetsFollowFirstEncounterAcrossNamespacesAndMetadataIsASnapshot()
+      throws Exception {
+    var manifest = parseManifestWithSequencing("""
+        <imsss:objectives>
+          <imsss:primaryObjective objectiveID="shared">
+            <imsss:mapInfo targetObjectiveID="Z"/>
+          </imsss:primaryObjective>
+          <imsss:objective objectiveID="local">
+            <imsss:mapInfo targetObjectiveID="A"/>
+            <imsss:mapInfo targetObjectiveID="Y"/>
+          </imsss:objective>
+        </imsss:objectives>
+        <adlseq:objectives>
+          <adlseq:objective objectiveID="shared">
+            <adlseq:mapInfo targetObjectiveID="Z"/>
+            <adlseq:mapInfo targetObjectiveID="B"/>
+          </adlseq:objective>
+        </adlseq:objectives>
+        """);
+    var metadata = Scorm2004Metadata.create(manifest, false);
+    var expected = List.of("Z", "A", "Y", "B");
+    assertEquals(Set.copyOf(expected), manifest.getGlobalObjectiveIds());
+    assertEquals(expected, List.copyOf(metadata.getGlobalObjectiveIds()));
+
+    var additional = onlyElement(firstSequencing(manifest).getObjectives().getObjectiveList());
+    additional.getMapInfo().get(0).setTargetObjectiveID("changed");
+    assertEquals(Set.of("Z", "changed", "Y", "B"), manifest.getGlobalObjectiveIds());
+    assertEquals(expected, List.copyOf(metadata.getGlobalObjectiveIds()));
+    assertThrows(UnsupportedOperationException.class,
+        () -> metadata.getGlobalObjectiveIds().remove("Z"));
+  }
+
+  @Test
+  void globalTargetsIncludeOnlyDirectItemsAcrossAllOrganizations() throws Exception {
+    var manifest = parseManifestWithSequencing("");
+    var organizations = manifest.getOrganizations();
+    var first = organizations.getDefault();
+    var parent = itemWithTargets("parent", "Z", null, "", "A");
+    parent.setItems(List.of(itemWithTargets("child", "nested")));
+    var unmapped = itemWithTargets("unmapped");
+    unmapped.getSequencing().getObjectives().getPrimaryObjective().setMapInfo(null);
+    first.setItems(List.of(parent, unmapped, itemWithTargets("sibling", "B")));
+    var second = new Scorm2004Organization();
+    second.setIdentifier("ORG-2");
+    second.setItems(List.of(itemWithTargets("other", "Z", "C")));
+    organizations.setOrganizationList(List.of(first, second));
+
+    assertEquals(Set.of("Z", "A", "B", "C"), manifest.getGlobalObjectiveIds());
+    var metadata = Scorm2004Metadata.create(manifest, false);
+    assertEquals(List.of("Z", "A", "B", "C"), List.copyOf(metadata.getGlobalObjectiveIds()));
+  }
+
+  @Test
+  void serializedManifestListsGlobalTargetsInEncounterOrder() throws Exception {
+    var manifest = parseManifestWithSequencing("");
+    manifest.getOrganizations().getDefault().setItems(List.of(itemWithTargets("item", "Z", "A")));
+    var mapper = new ObjectMapper();
+    var json = mapper.valueToTree(manifest);
+    assertEquals(mapper.valueToTree(List.of("Z", "A")), json.get("globalObjectiveIds"));
+  }
+
+  @Test
+  void manifestWithoutOrganizationsHasNoGlobalTargets() {
+    assertTrue(new Scorm2004Manifest().getGlobalObjectiveIds().isEmpty());
+  }
+
+  private Scorm2004Item itemWithTargets(String id, String... targets) {
+    var primary = new Scorm2004Objective();
+    primary.setMapInfo(Arrays.stream(targets).map(target -> {
+      var mapping = new Scorm2004ObjectiveMapping();
+      mapping.setTargetObjectiveID(target);
+      return mapping;
+    }).toList());
+    var objectives = new Scorm2004Objectives();
+    objectives.setPrimaryObjective(primary);
+    var sequencing = new Sequencing();
+    sequencing.setObjectives(objectives);
+    var item = new Scorm2004Item();
+    item.setIdentifier(id);
+    item.setSequencing(sequencing);
+    return item;
   }
 
   @Test

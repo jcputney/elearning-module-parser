@@ -16,27 +16,20 @@ import dev.jcputney.elearning.parser.enums.ModuleType;
 import dev.jcputney.elearning.parser.input.scorm2004.Scorm2004Manifest;
 import dev.jcputney.elearning.parser.input.scorm2004.SequencingUsageDetector;
 import dev.jcputney.elearning.parser.input.scorm2004.SequencingUsageDetector.SequencingLevel;
-import dev.jcputney.elearning.parser.input.scorm2004.adl.sequencing.ADLObjective;
-import dev.jcputney.elearning.parser.input.scorm2004.adl.sequencing.MapInfo;
 import dev.jcputney.elearning.parser.input.scorm2004.adl.types.ScormType;
 import dev.jcputney.elearning.parser.input.scorm2004.ims.cp.Scorm2004Item;
 import dev.jcputney.elearning.parser.input.scorm2004.ims.cp.Scorm2004Resource;
-import dev.jcputney.elearning.parser.input.scorm2004.ims.ss.objective.Scorm2004Objective;
-import dev.jcputney.elearning.parser.input.scorm2004.ims.ss.objective.Scorm2004ObjectiveMapping;
 import dev.jcputney.elearning.parser.input.scorm2004.ims.ss.sequencing.DeliveryControls;
 import dev.jcputney.elearning.parser.input.scorm2004.ims.ss.sequencing.Sequencing;
 import dev.jcputney.elearning.parser.output.metadata.BaseModuleMetadata;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import org.apache.commons.lang3.builder.EqualsBuilder;
 import org.apache.commons.lang3.builder.HashCodeBuilder;
 
@@ -204,9 +197,8 @@ public class Scorm2004Metadata extends BaseModuleMetadata<Scorm2004Manifest> {
     // Extract SCORM 2004 item-level attributes (ADLCP/ADLNav/IMSSS highlights)
     metadata.extractScorm2004SpecificMetadata(manifest);
 
-    // Add global objective IDs
-    metadata.globalObjectiveIds.clear();
-    metadata.globalObjectiveIds.addAll(metadata.collectGlobalObjectiveIds());
+    // Snapshot the targets before callers can edit the manifest.
+    metadata.globalObjectiveIds.addAll(manifest.getGlobalObjectiveIds());
 
     // Add sequencing flag and indicators
     metadata.sequencingIndicators.clear();
@@ -222,57 +214,6 @@ public class Scorm2004Metadata extends BaseModuleMetadata<Scorm2004Manifest> {
     }
 
     return metadata;
-  }
-
-  /**
-   * Retrieves the list of IMS objectives from a given item in a null-safe manner.
-   *
-   * @param item The SCORM item to retrieve objectives from.
-   * @return A list of objectives, or an empty list if null.
-   */
-  private static List<Scorm2004Objective> getObjectives(Scorm2004Item item) {
-    if (item.getSequencing() != null && item
-        .getSequencing()
-        .getObjectives() != null) {
-      var objectives = item
-          .getSequencing()
-          .getObjectives();
-      return Stream
-          .concat(Stream.ofNullable(objectives.getPrimaryObjective()),
-              safeStream(objectives.getObjectiveList()))
-          .toList();
-    }
-    return List.of(); // Return an empty list if objectives are null
-  }
-
-  /**
-   * Retrieves the list of ADL objectives from a given item in a null-safe manner.
-   *
-   * @param item The SCORM item to retrieve ADL objectives from.
-   * @return A list of ADL objectives, or an empty list if null.
-   */
-  private static List<ADLObjective> getAdlObjectives(Scorm2004Item item) {
-    if (item.getSequencing() != null && item
-        .getSequencing()
-        .getAdlObjectives() != null) {
-      List<ADLObjective> objectives = item
-          .getSequencing()
-          .getAdlObjectives()
-          .getObjectiveList();
-      return objectives != null ? objectives : List.of();
-    }
-    return List.of();
-  }
-
-  /**
-   * Wraps a potentially null collection in a stream.
-   *
-   * @param collection The collection to wrap.
-   * @param <T> The type of elements in the collection.
-   * @return A stream of elements, or an empty stream if the collection is null.
-   */
-  private static <T> Stream<T> safeStream(Collection<T> collection) {
-    return collection != null ? collection.stream() : Stream.empty();
   }
 
   /**
@@ -629,34 +570,6 @@ public class Scorm2004Metadata extends BaseModuleMetadata<Scorm2004Manifest> {
           .resolveDeliveryControlsById(sequencing.getIdRef());
     }
     return deliveryControls;
-  }
-
-  /**
-   * Collects and retrieves a set of global objective IDs from the SCORM 2004 manifest. A global
-   * objective ID is derived from the targetObjectiveID values present in the mapInfo elements
-   * associated with objectives for each item in the manifest.
-   * <p>
-   * The method processes the manifest by: 1. Retrieving all organizations and their item
-   * structures. 2. Extracting objectives and their mapping information. 3. Filtering and collecting
-   * non-null, non-empty targetObjectiveIDs.
-   *
-   * @return A LinkedHashSet of global objective IDs, ensuring uniqueness while maintaining order.
-   */
-  private Set<String> collectGlobalObjectiveIds() {
-    return manifest
-        .getOrganizations()
-        .getOrganizationList()
-        .stream()
-        .flatMap(org -> safeStream(org.getItems()))
-        .flatMap(item -> Stream.concat(
-            safeStream(getObjectives(item))
-                .flatMap(obj -> safeStream(obj.getMapInfo()))
-                .map(Scorm2004ObjectiveMapping::getTargetObjectiveID),
-            safeStream(getAdlObjectives(item))
-                .flatMap(obj -> safeStream(obj.getMapInfoList()))
-                .map(MapInfo::getTargetObjectiveID)))
-        .filter(id -> id != null && !id.isEmpty())
-        .collect(Collectors.toCollection(LinkedHashSet::new));
   }
 
   /**
