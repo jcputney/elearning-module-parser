@@ -297,13 +297,13 @@ to version 1.0.0 and later.
 Java is a registered trademark of Oracle and/or its affiliates.
 Oracle does not sponsor or endorse this independent project.
 
-[build-badge]: https://img.shields.io/badge/build-GitHub%20Actions-blue
+[build-badge]: https://github.com/elearnkit/parser-java/actions/workflows/snapshot.yml/badge.svg?branch=main
 
-[build-link]: https://github.com/jcputney/elearning-module-parser/actions
+[build-link]: https://github.com/elearnkit/parser-java/actions/workflows/snapshot.yml
 
-[coverage-badge]: https://qlty.sh/gh/jcputney/projects/elearning-module-parser/coverage.svg
+[coverage-badge]: https://img.shields.io/badge/coverage-JaCoCo%20reports-blue
 
-[coverage-link]: https://github.com/jcputney/elearning-module-parser/actions/workflows/snapshot.yml?query=branch%3Amain+event%3Apush
+[coverage-link]: https://github.com/elearnkit/parser-java/actions/workflows/snapshot.yml?query=branch%3Amain+event%3Apush
 
 [license-badge]: https://img.shields.io/badge/license-Apache%202.0-blue.svg
 

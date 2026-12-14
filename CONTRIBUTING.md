@@ -31,7 +31,7 @@ This project adheres to the [Code of Conduct](CODE_OF_CONDUCT.md). By participat
 
 ### Reporting Issues
 
-If you find a bug or have a problem using the library, please [create an issue](https://github.com/jcputney/elearning-module-parser/issues/new). Include as much detail as possible:
+If you find a bug or have a problem using the library, please [create an issue](https://github.com/elearnkit/parser-java/issues/new). Include as much detail as possible:
 
 - Steps to reproduce the problem.
 - Expected vs. actual behavior.
@@ -39,7 +39,7 @@ If you find a bug or have a problem using the library, please [create an issue](
 
 ### Feature Requests
 
-Have an idea for a new feature? [Submit a feature request](https://github.com/jcputney/elearning-module-parser/issues/new?labels=enhancement) and describe:
+Have an idea for a new feature? [Submit a feature request](https://github.com/elearnkit/parser-java/issues/new?labels=enhancement) and describe:
 
 - The problem the feature solves.
 - A high-level description of the proposed solution.
@@ -125,7 +125,7 @@ Pull requests will be reviewed by the maintainers. Feedback may be provided for 
 
 If you need help or have questions, feel free to:
 
-- [Open a discussion](https://github.com/jcputney/elearning-module-parser/discussions).
+- [Open a discussion](https://github.com/elearnkit/parser-java/discussions).
 - Join the conversation on relevant issues or pull requests.
 
 ---
