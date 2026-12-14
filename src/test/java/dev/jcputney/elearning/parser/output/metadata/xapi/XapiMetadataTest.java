@@ -19,6 +19,7 @@ import dev.jcputney.elearning.parser.input.xapi.types.SimpleLangString;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -58,5 +59,39 @@ class XapiMetadataTest {
 
     assertThat(metadata.getTitle()).isEqualTo("Test Course");
     assertThat(metadata.getIdentifier()).isEqualTo("http://example.com/activity/1");
+  }
+
+  @Test
+  void shouldLocalizeOnlyTheLaunchActivityAndKeepTheLastValueForEachLanguage() {
+    var first = new TincanActivity();
+    first.setId("https://example.org/course");
+    first.setNames(List.of(
+        new SimpleLangString("Draft", "en"),
+        new SimpleLangString("Cours", "fr"),
+        new SimpleLangString("Course", "en"),
+        new SimpleLangString("Untitled", null)));
+    first.setDescriptions(List.of(
+        new SimpleLangString("Overview", " "),
+        new SimpleLangString(null, "fr")));
+    var second = new TincanActivity();
+    second.setNames(List.of(new SimpleLangString("Other course", "en")));
+    second.setDescriptions(List.of(new SimpleLangString("Other overview", "en")));
+
+    var metadata = new XapiMetadata(new TincanManifest(List.of(first, second)));
+
+    assertThat(metadata.getLaunchActivityId()).isEqualTo("https://example.org/course");
+    assertThat(metadata.getLocalizedNames()).containsExactlyInAnyOrderEntriesOf(
+        Map.of("en", "Course", "fr", "Cours", "und", "Untitled"));
+    assertThat(metadata.getLocalizedDescriptions()).containsOnlyKeys("und")
+        .containsEntry("und", "Overview");
+  }
+
+  @Test
+  void shouldLeaveLocalizationEmptyWithoutALaunchActivity() {
+    var metadata = new XapiMetadata(new TincanManifest(List.of()));
+
+    assertThat(metadata.getLaunchActivityId()).isNull();
+    assertThat(metadata.getLocalizedNames()).isEmpty();
+    assertThat(metadata.getLocalizedDescriptions()).isEmpty();
   }
 }
