@@ -38,6 +38,34 @@ class Cmi5MetadataTest {
 
   private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
+  @Test
+  void preservesUnitOrderAcrossNestedBlocksWithoutReplacingTheRootLaunch() {
+    var root = createAU("root", "intro.html");
+    var lesson = createAU("lesson", "lesson.html");
+    var quiz = createAU("quiz", "quiz.html");
+    quiz.setTitle(new TextType(List.of()));
+    quiz.setDescription(new TextType());
+    quiz.setLaunchParameters("attempt=1");
+    var parent = createBlock("parent");
+    parent.setAssignableUnits(List.of(lesson));
+    var child = createBlock("child");
+    child.setAssignableUnits(List.of(quiz));
+    parent.setNestedBlocks(List.of(child));
+    var manifest = new Cmi5Manifest();
+    manifest.setAssignableUnits(List.of(root));
+    manifest.setBlocks(List.of(parent));
+
+    var metadata = Cmi5Metadata.create(manifest, false);
+
+    assertEquals("intro.html", metadata.getLaunchUrl());
+    assertEquals(List.of("root", "lesson", "quiz"), metadata.getAssignableUnitIds());
+    assertEquals(List.of("intro.html", "lesson.html", "quiz.html"),
+        metadata.getAssignableUnitUrls());
+    assertEquals("attempt=1", metadata.getLaunchParameters().get("quiz"));
+    assertFalse(metadata.getAuDetails().get("quiz").containsKey("title"));
+    assertFalse(metadata.getAuDetails().get("quiz").containsKey("description"));
+  }
+
   /**
    * Tests creating a Cmi5Metadata instance with a manifest that has assignable units.
    */

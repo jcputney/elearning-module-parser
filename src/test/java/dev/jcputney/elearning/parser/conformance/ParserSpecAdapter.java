@@ -26,13 +26,14 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.PrintWriter;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
-/** Test-only JSON Lines bridge to the shared parser-spec runner. */
+/** Test-only JSON Lines bridge to the shared elearning-parser-spec runner. */
 public final class ParserSpecAdapter {
 
   private static final ObjectMapper JSON = new ObjectMapper();
@@ -50,26 +51,43 @@ public final class ParserSpecAdapter {
   }
 
   static ObjectNode handle(JsonNode request) throws IOException, ModuleException {
-    if (!request.isObject() || request.size() != 1 || !request.path("path").isTextual()
+    boolean extended = request.has("protocol");
+    if (extended && (!request.get("protocol").isIntegralNumber()
+        || !"2".equals(request.get("protocol").asText()))) {
+      throw new IllegalArgumentException("Unsupported adapter protocol");
+    }
+    if (!request.isObject() || request.size() != (extended ? 2 : 1) || !request.path("path").isTextual()
         || request.get("path").textValue().isBlank()) {
-      throw new IllegalArgumentException("Expected a single nonempty path");
+      throw new IllegalArgumentException("Expected a nonempty path and optional protocol");
     }
     String path = request.get("path").textValue();
     try {
       if (Files.isDirectory(Path.of(path))) {
-        return parse(new LocalFileAccess(path));
+        return parse(new LocalFileAccess(path), extended);
       }
       try (var archive = new ZipFileAccess(path)) {
-        return parse(archive);
+        return parse(archive, extended);
       }
     } catch (ModuleDetectionException e) {
-      return JSON.createObjectNode().put("error", "DETECTION");
+      return failure("DETECTION", extended, null);
     } catch (ManifestParseException | ModuleParsingException e) {
-      return JSON.createObjectNode().put("error", "PARSE");
+      return failure("PARSE", extended, e);
     }
   }
 
-  private static ObjectNode parse(FileAccess files) throws ModuleException {
+  private static ObjectNode failure(String category, boolean extended, Exception cause) {
+    var out = JSON.createObjectNode().put("error", category);
+    if (extended) {
+      var validation = cause instanceof ModuleParsingException error
+          ? error.getValidationResult() : null;
+      out.putPOJO("errors", validation == null ? List.of() : codes(validation.getErrors()));
+      out.putPOJO("warnings", validation == null ? List.of() : codes(validation.getWarnings()));
+    }
+    return out;
+  }
+
+  private static ObjectNode parse(FileAccess files, boolean extended)
+      throws ModuleException {
     var result = new DefaultModuleParserFactory(files).getParser().parseAndValidate();
     var metadata = result.metadata();
     ObjectNode out = JSON.createObjectNode();
@@ -81,6 +99,15 @@ public final class ParserSpecAdapter {
     out.put("launchUrl", metadata.getLaunchUrl());
     out.putPOJO("errors", codes(result.validation().getErrors()));
     out.putPOJO("warnings", codes(result.validation().getWarnings()));
+    if (extended) {
+      out.put("version", metadata.getVersion());
+      out.put("manifestFile", metadata.getManifestFile());
+      out.put("xapiEnabled", metadata.isXapiEnabled());
+      out.put("multipleLaunchableUnits", metadata.hasMultipleLaunchableUnits());
+      var duration = metadata.getDuration();
+      out.put("durationSeconds", duration == null ? null
+          : BigDecimal.valueOf(duration.getSeconds()).add(BigDecimal.valueOf(duration.getNano(), 9)));
+    }
     out.set("details", details(metadata));
     return out;
   }

@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lom xmlns="http://ltsc.ieee.org/xsd/LOM">
+  <technical>
+    <ScormEnginePackageProperties xmlns="http://www.scorm.com/xsd/ScormEnginePackageProperties">
+      <controls>
+        <showFinishButton>yes</showFinishButton>
+        <showCloseItem>no</showCloseItem>
+        <showHelp>no</showHelp>
+        <showProgressBar>yes</showProgressBar>
+        <useMeasureProgressBar>yes</useMeasureProgressBar>
+        <showCourseStructure>yes</showCourseStructure>
+        <courseStructureStartsOpen>no</courseStructureStartsOpen>
+        <showNavBar>yes</showNavBar>
+        <showTitleBar>yes</showTitleBar>
+        <enableFlowNav>yes</enableFlowNav>
+        <enableChoiceNav>no</enableChoiceNav>
+        <statusDisplay>separate</statusDisplay>
+        <forceDisableRootChoice>yes</forceDisableRootChoice>
+      </controls>
+      <appearance>
+        <displayStage>
+          <required>
+            <width>800</width>
+            <height>600</height>
+            <fullscreen>no</fullscreen>
+          </required>
+          <desired>
+            <width>1280</width>
+            <height>720</height>
+            <fullscreen>yes</fullscreen>
+          </desired>
+        </displayStage>
+        <courseStructureWidth>240</courseStructureWidth>
+      </appearance>
+      <behavior>
+        <launch>
+          <sco>new window,after click</sco>
+          <player>frameset</player>
+          <wrapScoWindowWithApi>yes</wrapScoWindowWithApi>
+        </launch>
+        <exitActions>
+          <intermediateSco>
+            <satisfied><normal>continue</normal></satisfied>
+            <notSatisfied><normal>message page</normal></notSatisfied>
+          </intermediateSco>
+          <finalSco>
+            <satisfied>
+              <normal>exit,no confirmation</normal>
+              <suspend>exit,confirmation</suspend>
+              <timeout>message page</timeout>
+              <logout>exit,no confirmation</logout>
+            </satisfied>
+          </finalSco>
+        </exitActions>
+        <communications>
+          <maxFailedSubmissions>3</maxFailedSubmissions>
+          <commitFrequency>60</commitFrequency>
+        </communications>
+        <debug>
+          <controlAudit>yes</controlAudit>
+          <controlDetailed>no</controlDetailed>
+          <runtimeAudit>yes</runtimeAudit>
+          <runtimeDetailed>no</runtimeDetailed>
+          <sequencingAudit>yes</sequencingAudit>
+          <sequencingDetailed>no</sequencingDetailed>
+          <sequencingSimple>yes</sequencingSimple>
+          <lookaheadAudit>yes</lookaheadAudit>
+          <lookaheadDetailed>no</lookaheadDetailed>
+          <includeTimestamps>yes</includeTimestamps>
+        </debug>
+        <history>
+          <captureHistory>yes</captureHistory>
+          <captureHistoryDetailed>no</captureHistoryDetailed>
+        </history>
+        <disableRightClick>no</disableRightClick>
+        <preventWindowResize>no</preventWindowResize>
+        <scoreRollupMode>fixed average</scoreRollupMode>
+        <numberOfScoringObjects>4</numberOfScoringObjects>
+        <statusRollupMode>complete when threshold score is met</statusRollupMode>
+        <thresholdScoreForCompletion>0.85</thresholdScoreForCompletion>
+        <applyRollupStatusToSuccess>yes</applyRollupStatusToSuccess>
+        <firstScoIsPretest>yes</firstScoIsPretest>
+        <finishCausesImmediateCommit>yes</finishCausesImmediateCommit>
+        <invalidMenuItemAction>disable</invalidMenuItemAction>
+        <alwaysFlowToFirstSco>yes</alwaysFlowToFirstSco>
+        <logoutCausesPlayerExit>yes</logoutCausesPlayerExit>
+        <resetRtTiming>when exit is not suspend</resetRtTiming>
+        <lookaheadSequencerMode>enabled</lookaheadSequencerMode>
+        <scoreOverridesStatus>yes</scoreOverridesStatus>
+        <allowCompleteStatusChange>no</allowCompleteStatusChange>
+        <scaleRawScore>yes</scaleRawScore>
+        <useQuickLookaheadSequencer>yes</useQuickLookaheadSequencer>
+        <rollupRuntimeAtScoUnload>yes</rollupRuntimeAtScoUnload>
+        <forceObjectiveCompletionSetByContent>no</forceObjectiveCompletionSetByContent>
+        <invokeRollupAtSuspendAll>yes</invokeRollupAtSuspendAll>
+        <completionStatOfFailedSuccessStat>incomplete</completionStatOfFailedSuccessStat>
+        <satisfiedCausesCompletion>yes</satisfiedCausesCompletion>
+        <makeStudentPrefsGlobalToCourse>yes</makeStudentPrefsGlobalToCourse>
+        <returnToLmsAction>suspend_all</returnToLmsAction>
+        <rollupEmptySetToUnknown>yes</rollupEmptySetToUnknown>
+        <validateInteractionTypes>yes</validateInteractionTypes>
+        <suspendDataMaxLength>64000</suspendDataMaxLength>
+        <timeLimit>3600</timeLimit>
+      </behavior>
+      <rsop><offlineSynchMode>most complete</offlineSynchMode></rsop>
+      <heuristics>
+        <isCompletionTracked>yes</isCompletionTracked>
+        <isSatisfactionTracked>yes</isSatisfactionTracked>
+        <isScoreTracked>yes</isScoreTracked>
+        <isIncompleteScoreMeaningful>no</isIncompleteScoreMeaningful>
+        <isIncompleteSatisfactionMeaningful>no</isIncompleteSatisfactionMeaningful>
+      </heuristics>
+    </ScormEnginePackageProperties>
+  </technical>
+</lom>
