@@ -80,7 +80,7 @@ public final class Scorm12Parser extends BaseParser<Scorm12Metadata, Scorm12Mani
       return;
     }
 
-    new ScormMetadataLoader(this).load(manifest);
+    new ScormMetadataLoader(moduleFileProvider).load(manifest);
   }
 
   @Override

@@ -11,6 +11,7 @@
 package dev.jcputney.elearning.parser.parsers;
 
 import dev.jcputney.elearning.parser.api.LoadableMetadata;
+import dev.jcputney.elearning.parser.api.ModuleFileProvider;
 import dev.jcputney.elearning.parser.config.FileExistenceValidator;
 import dev.jcputney.elearning.parser.input.scorm12.Scorm12Manifest;
 import dev.jcputney.elearning.parser.input.scorm12.ims.cp.Scorm12File;
@@ -22,6 +23,7 @@ import dev.jcputney.elearning.parser.input.scorm2004.ims.cp.Scorm2004File;
 import dev.jcputney.elearning.parser.input.scorm2004.ims.cp.Scorm2004Item;
 import dev.jcputney.elearning.parser.input.scorm2004.ims.cp.Scorm2004Organization;
 import dev.jcputney.elearning.parser.input.scorm2004.ims.cp.Scorm2004Resource;
+import dev.jcputney.elearning.parser.util.XmlParsingUtils;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -35,14 +37,14 @@ import javax.xml.stream.XMLStreamException;
 /** Loads external metadata in manifest, resource, then organization order for both editions. */
 final class ScormMetadataLoader {
 
-  private final BaseParser<?, ?> parser;
+  private final ModuleFileProvider provider;
 
-  ScormMetadataLoader(BaseParser<?, ?> parser) {
-    this.parser = parser;
+  ScormMetadataLoader(ModuleFileProvider provider) {
+    this.provider = provider;
   }
 
   void load(Scorm12Manifest manifest) throws IOException, XMLStreamException {
-    parser.loadExternalMetadataIntoMetadata(manifest.getMetadata());
+    loadMetadata(manifest.getMetadata());
     loadResources(manifest.getResources().getResourceList(),
         Scorm12Resource::getMetadata, Scorm12Resource::getFiles,
         Scorm12File::getMetadata, Scorm12File::getHref, Scorm12File::setExists);
@@ -52,13 +54,19 @@ final class ScormMetadataLoader {
   }
 
   void load(Scorm2004Manifest manifest) throws IOException, XMLStreamException {
-    parser.loadExternalMetadataIntoMetadata(manifest.getMetadata());
+    loadMetadata(manifest.getMetadata());
     loadResources(manifest.getResources().getResourceList(),
         Scorm2004Resource::getMetadata, Scorm2004Resource::getFiles,
         Scorm2004File::getMetadata, Scorm2004File::getHref, Scorm2004File::setExists);
     loadOrganizations(manifest.getOrganizations().getOrganizationList(),
         Scorm2004Organization::getMetadata, Scorm2004Organization::getItems,
         Scorm2004Item::getMetadata, Scorm2004Item::getItems);
+  }
+
+  void loadMetadata(LoadableMetadata metadata) throws IOException, XMLStreamException {
+    if (metadata != null) {
+      XmlParsingUtils.loadExternalMetadataIntoMetadata(metadata, provider);
+    }
   }
 
   private <R, F> void loadResources(List<R> resources,
@@ -69,7 +77,7 @@ final class ScormMetadataLoader {
       return;
     }
     for (R resource : resources) {
-      parser.loadExternalMetadataIntoMetadata(resourceMetadata.apply(resource));
+      loadMetadata(resourceMetadata.apply(resource));
       List<F> files = resourceFiles.apply(resource);
       if (files == null || files.isEmpty()) {
         continue;
@@ -78,7 +86,7 @@ final class ScormMetadataLoader {
         checkFiles(files, href, setExists);
       }
       for (F file : files) {
-        parser.loadExternalMetadataIntoMetadata(fileMetadata.apply(file));
+        loadMetadata(fileMetadata.apply(file));
       }
     }
   }
@@ -91,7 +99,7 @@ final class ScormMetadataLoader {
         .filter(Objects::nonNull)
         .collect(Collectors.toCollection(ArrayList::new));
     Map<String, Boolean> results = paths.isEmpty()
-        ? Map.of() : parser.moduleFileProvider.fileExistsBatch(paths);
+        ? Map.of() : provider.fileExistsBatch(paths);
     for (F file : files) {
       String path = href.apply(file);
       setExists.accept(file, path != null && Boolean.TRUE.equals(results.get(path)));
@@ -106,7 +114,7 @@ final class ScormMetadataLoader {
       return;
     }
     for (O organization : organizations) {
-      parser.loadExternalMetadataIntoMetadata(orgMetadata.apply(organization));
+      loadMetadata(orgMetadata.apply(organization));
       loadItems(orgItems.apply(organization), itemMetadata, children);
     }
   }
@@ -117,7 +125,7 @@ final class ScormMetadataLoader {
       return;
     }
     for (I item : items) {
-      parser.loadExternalMetadataIntoMetadata(metadata.apply(item));
+      loadMetadata(metadata.apply(item));
       loadItems(children.apply(item), metadata, children);
     }
   }

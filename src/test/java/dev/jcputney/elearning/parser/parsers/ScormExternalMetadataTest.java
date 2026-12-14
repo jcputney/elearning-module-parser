@@ -64,7 +64,9 @@ class ScormExternalMetadataTest {
     verifyTraversal(enabled);
 
     files.get(2).setExists(true);
-    parser.loadExternalMetadata(manifest);
+    files.get(0).getMetadata().setLom(null);
+    new ScormMetadataLoader(provider).load(manifest);
+    assertThat(files.get(0).getMetadata().getLom()).isNotNull();
     assertThat(files.get(2).isExists()).isEqualTo(!enabled);
   }
 
@@ -81,7 +83,9 @@ class ScormExternalMetadataTest {
     verifyTraversal(enabled);
 
     files.get(2).setExists(true);
-    parser.loadExternalMetadata(manifest);
+    files.get(0).getMetadata().setLom(null);
+    new ScormMetadataLoader(provider).load(manifest);
+    assertThat(files.get(0).getMetadata().getLom()).isNotNull();
     assertThat(files.get(2).isExists()).isEqualTo(!enabled);
   }
 
