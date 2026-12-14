@@ -4,7 +4,7 @@
   <groupId>dev.jcputney</groupId>
   <artifactId>elearning-module-parser</artifactId>
   <version>1.2.3-SNAPSHOT</version>
-  <name>elearning-module-parser</name>
+  <name>eLearning Parser for Java</name>
 
   <description>A library for parsing eLearning module configuration files and packages</description>
   <url>https://github.com/jcputney/elearning-module-parser</url>

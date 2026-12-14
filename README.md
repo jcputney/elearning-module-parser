@@ -1,4 +1,4 @@
-# eLearning Module Parser
+# eLearning Parser for Java
 
 [![Build][build-badge]][build-link]
 [![Test coverage][coverage-badge]][coverage-link]
@@ -8,8 +8,7 @@
 
 A production-ready Java 17 library for parsing and validating SCORM 1.2, SCORM 2004, AICC, cmi5, and
 xAPI/TinCan modules. The parser normalizes metadata across formats, making it simple to integrate
-new
-eLearning packages into LMS platforms, content pipelines, and QA tooling.
+new eLearning packages into LMS platforms, content pipelines, and QA tooling.
 
 ## Highlights
 
@@ -292,6 +291,11 @@ This project is licensed under the Apache License, Version 2.0. See [LICENSE](LI
 Versions 0.4.x and earlier were released under the GNU Lesser General Public License v3.0. Those
 releases remain available under their original LGPL-3.0 terms via Maven Central; relicensing applies
 to version 1.0.0 and later.
+
+## Trademarks
+
+Java is a registered trademark of Oracle and/or its affiliates.
+Oracle does not sponsor or endorse this independent project.
 
 [build-badge]: https://img.shields.io/badge/build-GitHub%20Actions-blue
 
