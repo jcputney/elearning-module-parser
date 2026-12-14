@@ -94,6 +94,9 @@ try(ZipFileAccess access = new ZipFileAccess("path/to/module.zip")) {
 - **xAPI/TinCan** uses the first activity in `tincan.xml` for the launch URL, identifier,
   activity type, and localized names and descriptions. The parser retains all activities.
   A later activity cannot supply a missing launch URL for the first.
+  `XapiMetadata.getLocalizedLaunches()` maps first-activity launch alternatives by language.
+  `TincanActivity.getExtensions()` exposes optional text values declared using the
+  [eLearnKit extension convention](https://github.com/elearnkit/elearning-parser-spec/blob/06bec6f09071e92c5ee0666af46beee660a51104/specification/contract.md).
 
 Both SCORM editions load external metadata even when resource file checks are disabled (the
 default). Enable checks with `-Delearning.parser.validateFileExists=true`. A file without an

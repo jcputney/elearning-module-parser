@@ -30,6 +30,7 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
@@ -51,43 +52,71 @@ public final class ParserSpecAdapter {
   }
 
   static ObjectNode handle(JsonNode request) throws IOException, ModuleException {
-    boolean extended = request.has("protocol");
-    if (extended && (!request.get("protocol").isIntegralNumber()
-        || !"2".equals(request.get("protocol").asText()))) {
+    int protocol = request.has("protocol") ? request.path("protocol").asInt() : 1;
+    if (request.has("protocol") && (!request.get("protocol").isIntegralNumber()
+        || !request.get("protocol").canConvertToInt() || (protocol != 2 && protocol != 3))) {
       throw new IllegalArgumentException("Unsupported adapter protocol");
     }
-    if (!request.isObject() || request.size() != (extended ? 2 : 1) || !request.path("path").isTextual()
-        || request.get("path").textValue().isBlank()) {
+    if (!request.isObject() || request.size() != (protocol == 1 ? 1 : 2)
+        || !request.path("path").isTextual() || request.get("path").textValue().isBlank()) {
       throw new IllegalArgumentException("Expected a nonempty path and optional protocol");
     }
     String path = request.get("path").textValue();
+    if (Files.isDirectory(Path.of(path))) {
+      return parse(new LocalFileAccess(path), protocol);
+    }
+    try (var archive = new ZipFileAccess(path)) {
+      return parse(archive, protocol);
+    }
+  }
+
+  private static ObjectNode parse(FileAccess files, int protocol)
+      throws IOException, ModuleException {
     try {
-      if (Files.isDirectory(Path.of(path))) {
-        return parse(new LocalFileAccess(path), extended);
+      return metadata(files, protocol);
+    } catch (ModuleDetectionException | ManifestParseException | ModuleParsingException e) {
+      var category = e instanceof ModuleDetectionException ? "DETECTION" : "PARSE";
+      var out = JSON.createObjectNode().put("error", category);
+      if (protocol >= 2) {
+        var validation = e instanceof ModuleParsingException error
+            ? error.getValidationResult() : null;
+        List<ValidationIssue> errors = validation == null ? List.of() : validation.getErrors();
+        List<ValidationIssue> warnings = validation == null ? List.of() : validation.getWarnings();
+        var first = !errors.isEmpty() ? errors.get(0) : warnings.isEmpty() ? null : warnings.get(0);
+        String location = protocol == 3 && first != null ? source(files, first.code()) : null;
+        diagnostics(out, protocol, errors, warnings, location);
       }
-      try (var archive = new ZipFileAccess(path)) {
-        return parse(archive, extended);
-      }
-    } catch (ModuleDetectionException e) {
-      return failure("DETECTION", extended, null);
-    } catch (ManifestParseException | ModuleParsingException e) {
-      return failure("PARSE", extended, e);
+      return out;
     }
   }
 
-  private static ObjectNode failure(String category, boolean extended, Exception cause) {
-    var out = JSON.createObjectNode().put("error", category);
-    if (extended) {
-      var validation = cause instanceof ModuleParsingException error
-          ? error.getValidationResult() : null;
-      out.putPOJO("errors", validation == null ? List.of() : codes(validation.getErrors()));
-      out.putPOJO("warnings", validation == null ? List.of() : codes(validation.getWarnings()));
+  private static String source(FileAccess files, String code) throws IOException {
+    if (code.startsWith("AICC_")) {
+      return files.listFiles("").stream()
+          .filter(name -> name.toLowerCase(java.util.Locale.ROOT).endsWith(".crs"))
+          .findFirst().orElseThrow();
     }
-    return out;
+    if (code.startsWith("CMI5_")) {
+      return "cmi5.xml";
+    }
+    return code.startsWith("XAPI_") ? "tincan.xml" : "imsmanifest.xml";
   }
 
-  private static ObjectNode parse(FileAccess files, boolean extended)
-      throws ModuleException {
+  private static void diagnostics(ObjectNode out, int protocol, List<ValidationIssue> errors,
+      List<ValidationIssue> warnings, String location) {
+    out.putPOJO("errors", codes(errors));
+    out.putPOJO("warnings", codes(warnings));
+    if (protocol == 3) {
+      var diagnostics = out.putArray("diagnostics");
+      for (var group : List.of(errors, warnings)) {
+        group.stream().sorted(Comparator.comparing(ValidationIssue::code)).forEach(issue ->
+            diagnostics.addObject().put("code", issue.code())
+                .put("severity", issue.severity().name()).put("location", location));
+      }
+    }
+  }
+
+  private static ObjectNode metadata(FileAccess files, int protocol) throws ModuleException {
     var result = new DefaultModuleParserFactory(files).getParser().parseAndValidate();
     var metadata = result.metadata();
     ObjectNode out = JSON.createObjectNode();
@@ -97,9 +126,9 @@ public final class ParserSpecAdapter {
     out.put("title", metadata.getTitle());
     out.put("description", metadata.getDescription());
     out.put("launchUrl", metadata.getLaunchUrl());
-    out.putPOJO("errors", codes(result.validation().getErrors()));
-    out.putPOJO("warnings", codes(result.validation().getWarnings()));
-    if (extended) {
+    diagnostics(out, protocol, result.validation().getErrors(),
+        result.validation().getWarnings(), metadata.getManifestFile());
+    if (protocol >= 2) {
       out.put("version", metadata.getVersion());
       out.put("manifestFile", metadata.getManifestFile());
       out.put("xapiEnabled", metadata.isXapiEnabled());
@@ -108,7 +137,11 @@ public final class ParserSpecAdapter {
       out.put("durationSeconds", duration == null ? null
           : BigDecimal.valueOf(duration.getSeconds()).add(BigDecimal.valueOf(duration.getNano(), 9)));
     }
-    out.set("details", details(metadata));
+    var details = details(metadata);
+    if (protocol == 3) {
+      CourseDetails.addTo(details, metadata);
+    }
+    out.set("details", details);
     return out;
   }
 

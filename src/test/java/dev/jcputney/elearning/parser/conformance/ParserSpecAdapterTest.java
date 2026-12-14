@@ -70,7 +70,7 @@ class ParserSpecAdapterTest {
   void rejectsUnsupportedProtocols() {
     var request = JSON.createObjectNode().put("path", root.toString());
     assertThrows(IllegalArgumentException.class,
-        () -> ParserSpecAdapter.handle(request.put("protocol", 3)));
+        () -> ParserSpecAdapter.handle(request.put("protocol", 4)));
     assertThrows(IllegalArgumentException.class,
         () -> ParserSpecAdapter.handle(request.put("protocol", "2")));
   }
@@ -120,6 +120,53 @@ class ParserSpecAdapterTest {
     assertEquals(JSON.readTree("false"), result.required("xapiEnabled"));
     assertEquals(JSON.readTree("false"), result.required("multipleLaunchableUnits"));
     assertFalse(parse(root).has("durationSeconds"));
+  }
+
+  @Test
+  void reportsRelativeSourceForFatalIssuesOnlyOnProtocolThree() throws Exception {
+    Files.writeString(root.resolve("tincan.xml"), """
+        <tincan xmlns="http://projecttincan.com/tincan.xsd">
+          <activities><activity id="https://example.org/lesson" type="https://example.org/type">
+            <name lang="en">Map</name>
+          </activity></activities>
+        </tincan>
+        """);
+    assertEquals(JSON.readTree("""
+        [{"code":"XAPI_MISSING_LAUNCH_URL","severity":"ERROR","location":"tincan.xml"}]
+        """), latest().required("diagnostics"));
+    assertFalse(extended(root).has("diagnostics"));
+  }
+
+  @Test
+  void readsLocalizedLaunchesAndOnlyTheNamespacedExtensions() throws Exception {
+    Files.writeString(root.resolve("tincan.xml"), """
+        <tincan xmlns="http://projecttincan.com/tincan.xsd"
+            xmlns:e="https://elearnkit.dev/ns/tincan">
+          <activities><activity id="https://example.org/lesson" type="https://example.org/type">
+            <name lang="en">Map</name>
+            <launch>index.html</launch><launch lang="fr">carte.html</launch>
+            <e:extensions>
+              <extension key="other">skip</extension>
+              <e:extension key="https://example.org/topic"> Maps &amp; routes </e:extension>
+              <e:extension key="  ">skip</e:extension>
+            </e:extensions>
+          </activity></activities>
+        </tincan>
+        """);
+    var result = latest();
+    assertEquals("index.html", result.required("launchUrl").textValue());
+    assertEquals(JSON.readTree("""
+        {"und":"index.html","fr":"carte.html"}
+        """), result.at("/details/localizedLaunches"));
+    assertEquals(JSON.readTree("""
+        {"https://example.org/topic":"Maps & routes"}
+        """), result.at("/details/extensions"));
+    assertFalse(extended(root).required("details").has("extensions"));
+  }
+
+  private JsonNode latest() throws Exception {
+    var request = JSON.createObjectNode().put("path", root.toString()).put("protocol", 3);
+    return JSON.readTree(JSON.writeValueAsBytes(ParserSpecAdapter.handle(request)));
   }
 
   private JsonNode extended(Path path) throws Exception {

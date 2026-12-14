@@ -12,10 +12,13 @@ package dev.jcputney.elearning.parser.input.xapi.tincan;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.dataformat.xml.annotation.JacksonXmlElementWrapper;
 import com.fasterxml.jackson.dataformat.xml.annotation.JacksonXmlProperty;
 import dev.jcputney.elearning.parser.input.xapi.types.SimpleLangString;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.apache.commons.lang3.builder.EqualsBuilder;
 import org.apache.commons.lang3.builder.HashCodeBuilder;
 
@@ -72,6 +75,28 @@ public class TincanActivity {
   @JacksonXmlElementWrapper(useWrapping = false)
   @JacksonXmlProperty(localName = "launch")
   private List<SimpleLangString> launches;
+
+  private Map<String, String> extensions = Map.of();
+
+  // Jackson matches XML elements by local name, including other vendors' containers.
+  @JacksonXmlProperty(localName = "extensions", namespace = ExtensionReader.NAMESPACE)
+  @JsonDeserialize(using = ExtensionReader.class)
+  private void setExtensions(Map<String, String> values) {
+    if (values != null && !values.isEmpty()) {
+      var merged = new LinkedHashMap<>(extensions);
+      merged.putAll(values);
+      extensions = Map.copyOf(merged);
+    }
+  }
+
+  /**
+   * Returns text extensions in the eLearnKit Tin Can namespace, keyed by extension IRI.
+   *
+   * @return immutable extension values, empty for ordinary Tin Can packages
+   */
+  public Map<String, String> getExtensions() {
+    return extensions;
+  }
 
   /**
    * Default no-argument constructor.
@@ -243,6 +268,7 @@ public class TincanActivity {
         .append(getNames(), that.getNames())
         .append(getDescriptions(), that.getDescriptions())
         .append(getLaunches(), that.getLaunches())
+        .append(getExtensions(), that.getExtensions())
         .isEquals();
   }
 
@@ -254,6 +280,7 @@ public class TincanActivity {
         .append(getNames())
         .append(getDescriptions())
         .append(getLaunches())
+        .append(getExtensions())
         .toHashCode();
   }
 }
