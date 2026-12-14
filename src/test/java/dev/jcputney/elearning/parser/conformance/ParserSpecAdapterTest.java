@@ -5,6 +5,7 @@
 package dev.jcputney.elearning.parser.conformance;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -63,6 +64,67 @@ class ParserSpecAdapterTest {
     assertEquals(JSON.nullNode(), result.required("description"));
     assertEquals(result, parse(archive));
     Files.delete(archive);
+  }
+
+  @Test
+  void rejectsUnsupportedProtocols() {
+    var request = JSON.createObjectNode().put("path", root.toString());
+    assertThrows(IllegalArgumentException.class,
+        () -> ParserSpecAdapter.handle(request.put("protocol", 3)));
+    assertThrows(IllegalArgumentException.class,
+        () -> ParserSpecAdapter.handle(request.put("protocol", "2")));
+  }
+
+  @Test
+  void preservesFatalDiagnosticsWithProtocolTwo() throws Exception {
+    Files.writeString(root.resolve("tincan.xml"), """
+        <tincan xmlns="http://projecttincan.com/tincan.xsd">
+          <activities>
+            <activity id="https://example.org/lesson" type="https://example.org/type">
+              <name lang="en">Map</name>
+            </activity>
+          </activities>
+        </tincan>
+        """);
+    assertEquals(JSON.readTree("""
+        {"error":"PARSE","errors":["XAPI_MISSING_LAUNCH_URL"],"warnings":[]}
+        """), extended(root));
+    assertEquals(JSON.readTree("{\"error\":\"PARSE\"}"), parse(root));
+  }
+
+  @Test
+  void preservesVersionAndFractionalDurationOnlyWhenRequested() throws Exception {
+    Files.writeString(root.resolve("imsmanifest.xml"), """
+        <manifest identifier="map" version="2.7" xmlns="http://www.imsglobal.org/xsd/imscp_v1p1"
+            xmlns:adlcp="http://www.adlnet.org/xsd/adlcp_v1p3">
+          <metadata>
+            <schema>ADL SCORM</schema><schemaversion>2004 2nd Edition</schemaversion>
+            <lom xmlns="http://ltsc.ieee.org/xsd/LOM">
+              <technical><duration><duration>PT1M0.25S</duration></duration></technical>
+            </lom>
+          </metadata>
+          <organizations default="org">
+            <organization identifier="org"><title>Map</title>
+              <item identifier="unit" identifierref="res"><title>Lesson</title></item>
+            </organization>
+          </organizations>
+          <resources>
+            <resource identifier="res" type="webcontent" adlcp:scormType="sco" href="map.html"/>
+          </resources>
+        </manifest>
+        """);
+    var result = extended(root);
+    assertEquals("2.7", result.required("version").textValue());
+    assertEquals("imsmanifest.xml", result.required("manifestFile").textValue());
+    assertEquals(60.25, result.required("durationSeconds").doubleValue());
+    assertEquals(JSON.readTree("false"), result.required("xapiEnabled"));
+    assertEquals(JSON.readTree("false"), result.required("multipleLaunchableUnits"));
+    assertFalse(parse(root).has("durationSeconds"));
+  }
+
+  private JsonNode extended(Path path) throws Exception {
+    var request = JSON.createObjectNode().put("path", path.toString()).put("protocol", 2);
+    return JSON.readTree(JSON.writeValueAsBytes(ParserSpecAdapter.handle(request)));
   }
 
   private JsonNode parse(Path path) throws Exception {
