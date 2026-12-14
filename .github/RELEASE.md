@@ -13,7 +13,7 @@ are missing, recover the exact published bytes before attempting a repair.
 
 ## Repository and publishing identities
 
-The source and GitHub Packages repository is [elearnkit/parser-java](https://github.com/elearnkit/parser-java).
+The source and GitHub Packages repository is [elearnkit/elearning-parser-java](https://github.com/elearnkit/elearning-parser-java).
 Keep the Maven coordinates `dev.jcputney:elearning-module-parser` and the Java package
 namespace unchanged. GitHub Packages receives snapshots from main. The manual Release
 workflow publishes to Maven Central.
