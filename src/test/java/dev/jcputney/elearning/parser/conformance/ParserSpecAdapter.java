@@ -32,7 +32,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
-/** Test-only JSON Lines bridge to the shared parser-spec runner. */
+/** Test-only JSON Lines bridge to the shared elearning-parser-spec runner. */
 public final class ParserSpecAdapter {
 
   private static final ObjectMapper JSON = new ObjectMapper();
