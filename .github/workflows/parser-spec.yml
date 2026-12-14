@@ -17,6 +17,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: elearnkit/elearning-parser-spec@cda5dd57324cf4c0061baf4ac07173fbacf24d64 # v0.1.0-draft.2
+      - uses: elearnkit/elearning-parser-spec@d49389b352cc1866651cf0850d0e7ca7b8746f05 # v0.2.0-draft.1
         with:
           implementation: Java
