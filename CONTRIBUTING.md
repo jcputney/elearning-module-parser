@@ -1,4 +1,4 @@
-# Contributing to eLearning Module Parser
+# Contributing to eLearning Parser for Java
 
 First off, thank you for considering contributing to this project! Contributions of all kinds are welcome: code, documentation, bug reports, feature suggestions, and more. This document outlines the process and guidelines to help you get started.
 
@@ -130,4 +130,4 @@ If you need help or have questions, feel free to:
 
 ---
 
-Thank you for contributing to eLearning Module Parser! Your support makes this project better for everyone.
+Thank you for contributing to eLearning Parser for Java!
