@@ -16,6 +16,7 @@ import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.dataformat.xml.annotation.JacksonXmlElementWrapper;
 import com.fasterxml.jackson.dataformat.xml.annotation.JacksonXmlProperty;
 import dev.jcputney.elearning.parser.input.xapi.types.SimpleLangString;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.apache.commons.lang3.builder.EqualsBuilder;
@@ -75,9 +76,18 @@ public class TincanActivity {
   @JacksonXmlProperty(localName = "launch")
   private List<SimpleLangString> launches;
 
+  private Map<String, String> extensions = Map.of();
+
+  // Jackson matches XML elements by local name, including other vendors' containers.
   @JacksonXmlProperty(localName = "extensions", namespace = ExtensionReader.NAMESPACE)
   @JsonDeserialize(using = ExtensionReader.class)
-  private Map<String, String> extensions = Map.of();
+  private void setExtensions(Map<String, String> values) {
+    if (values != null && !values.isEmpty()) {
+      var merged = new LinkedHashMap<>(extensions);
+      merged.putAll(values);
+      extensions = Map.copyOf(merged);
+    }
+  }
 
   /**
    * Returns text extensions in the eLearnKit Tin Can namespace, keyed by extension IRI.
@@ -85,7 +95,7 @@ public class TincanActivity {
    * @return immutable extension values, empty for ordinary Tin Can packages
    */
   public Map<String, String> getExtensions() {
-    return extensions == null ? Map.of() : extensions;
+    return extensions;
   }
 
   /**

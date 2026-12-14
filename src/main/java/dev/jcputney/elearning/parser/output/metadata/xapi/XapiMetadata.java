@@ -11,6 +11,7 @@
 package dev.jcputney.elearning.parser.output.metadata.xapi;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.jcputney.elearning.parser.enums.ModuleEditionType;
 import dev.jcputney.elearning.parser.enums.ModuleType;
 import dev.jcputney.elearning.parser.input.xapi.tincan.TincanActivity;
@@ -115,6 +116,7 @@ public class XapiMetadata extends ModuleMetadata<TincanManifest> {
    *
    * @return an immutable language map
    */
+  @JsonProperty(access = JsonProperty.Access.READ_ONLY)
   public Map<String, String> getLocalizedLaunches() {
     return Optional.ofNullable(getManifest())
         .flatMap(TincanManifest::launchActivity)

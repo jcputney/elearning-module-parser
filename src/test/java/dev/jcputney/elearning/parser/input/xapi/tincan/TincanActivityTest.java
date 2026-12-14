@@ -62,4 +62,17 @@ class TincanActivityTest {
     var foreign = source.replace("e:extensions", "extensions");
     assertThat(xml.readValue(foreign, TincanActivity.class).getExtensions()).isEmpty();
   }
+
+  @Test
+  void ignoresForeignContainersInEitherOrder() throws Exception {
+    var mapper = new XmlMapper();
+    String valid = "<e:extensions><e:extension key='topic'>Maps</e:extension></e:extensions>";
+    String other = "<v:extensions><v:extension key='topic'>Other</v:extension></v:extensions>";
+    for (var children : java.util.List.of(valid + other, other + valid)) {
+      var source = "<activity xmlns:e='https://elearnkit.dev/ns/tincan' xmlns:v='urn:vendor'>"
+          + children + "</activity>";
+      var activity = mapper.readValue(source, TincanActivity.class);
+      assertThat(activity.getExtensions()).containsEntry("topic", "Maps");
+    }
+  }
 }
