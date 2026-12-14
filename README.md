@@ -267,15 +267,17 @@ Python 3.11+ on Linux or macOS, run these commands from the project root.
 
 ```bash
 git clone https://github.com/elearnkit/parser-spec.git ../parser-spec
-git -C ../parser-spec checkout 9321dd071229ba9ba37f3c1b4e547aa37f115452
+spec_sha=$(sed -n 's/.*uses: elearnkit\/parser-spec@\([a-f0-9]*\).*/\1/p' .github/workflows/parser-spec.yml)
+git -C ../parser-spec checkout --detach "$spec_sha"
 python3 -m venv ../parser-spec/.venv
 source ../parser-spec/.venv/bin/activate
 python3 -m pip install -r ../parser-spec/requirements.txt
 ./scripts/check-parser-spec.sh ../parser-spec
 ```
 
-Update the commit here and in [the workflow](.github/workflows/parser-spec.yml) together
-after reviewing changes to the shared expectations. Normal Maven builds remain independent
+[The workflow](.github/workflows/parser-spec.yml) pins the specification by commit.
+Review proposed pin updates against the [change history](https://github.com/elearnkit/parser-spec/blob/main/CHANGELOG.md)
+and the per-format results in the job summary. Normal Maven builds remain independent
 of Python and the external specification.
 
 ### Local batch comparison

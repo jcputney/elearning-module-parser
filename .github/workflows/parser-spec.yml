@@ -13,18 +13,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          repository: elearnkit/parser-spec
-          ref: 9321dd071229ba9ba37f3c1b4e547aa37f115452 # 0.1.0-draft.1
-          path: _spec
-          persist-credentials: false
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: '17'
-      - run: |
-          python3 -m venv _spec/.venv
-          source _spec/.venv/bin/activate
-          python3 -m pip install -r _spec/requirements.txt
-          ./scripts/check-parser-spec.sh _spec
+      - uses: elearnkit/parser-spec@9ba674c90e9aa4d54b6819450bc20ab57de76739 # v0.1.0-draft.2
+        with:
+          implementation: Java
