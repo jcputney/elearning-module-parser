@@ -9,6 +9,7 @@ on:
 
 jobs:
   release:
+    if: github.ref == 'refs/heads/main'
     permissions:
       contents: write
       packages: write
@@ -21,11 +22,11 @@ jobs:
       # with Contents and Workflows write access. actions/checkout configures
       # git's HTTPS credential header, so release commits and the post-release
       # docs commit can bypass the protected-branch required-check gate.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
           token: ${{ secrets.RELEASE_TOKEN }}
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           java-version: "17"
           distribution: "temurin"
@@ -45,19 +46,34 @@ jobs:
           # In CI, rewrite that URL to HTTPS so maven-release-plugin pushes
           # with the RELEASE_TOKEN credential installed by actions/checkout.
           git config --global url."https://github.com/".insteadOf "git@github.com:"
-          mvn -B -ntp -Dstyle.color=always release:prepare
-          cat release.properties
+          ./mvnw -B -ntp -Dstyle.color=always release:prepare
           TAG=$(grep '^scm.tag=' release.properties | cut -d'=' -f2)
           VERSION=${TAG#v}
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-          mvn -B -ntp -Dstyle.color=always release:perform -DconnectionUrl=scm:git:https://github.com/${REPO}.git
+          ./mvnw -B -ntp -Dstyle.color=always release:perform -DconnectionUrl=scm:git:https://github.com/${REPO}.git
           echo "Released ${TAG} 🚀" >> $GITHUB_STEP_SUMMARY
         env:
           OSSRH_USERNAME: ${{ secrets.OSSRH_USERNAME }}
           OSSRH_TOKEN: ${{ secrets.OSSRH_TOKEN }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
           REPO: ${{ github.repository }}
+
+      # Use the perform checkout's deployed bytes, never a second JAR build.
+      - name: Collect the Central release files
+        env:
+          VERSION: ${{ steps.publish.outputs.version }}
+        run: |
+          set -euo pipefail
+          base="target/checkout/target/elearning-module-parser-$VERSION"
+          mkdir release-input
+          cp "$base.jar" "$base-cyclonedx.json" "$base-cyclonedx.xml" release-input/
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-input
+          path: release-input/
+          if-no-files-found: error
 
       - name: Update documentation with released version
         env:
@@ -88,87 +104,54 @@ jobs:
             git push
           fi
 
-  # Attestations and the GitHub Release SBOM upload run in a separate job so
-  # the OIDC token (id-token: write) and attestations: write permission are
-  # never available to the preceding `mvn release:*` steps, which execute
-  # repository-controlled plugin code. If this job fails after Maven Central
-  # has accepted the version, the release job stays green (the publish did
-  # succeed), this job is visibly red, and "Re-run failed jobs" reruns only
-  # the attestation/Release steps without retrying the Central publish.
-  # The job checks out the release tag so that provenance is anchored to the
-  # tagged release commit (not the pre-release snapshot commit that triggered
-  # the workflow_dispatch), and rebuilds the artifacts cleanly from that commit.
+
   attest:
     needs: release
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    uses: elearnkit/workflows/.github/workflows/attest-release.yml@c6cbe4d44bc02801836bcfc8f5c717ec39fa797b
+    with:
+      component: elearning-module-parser
+      version: ${{ needs.release.outputs.version }}
+
+  github-release:
+    needs: [release, attest]
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      id-token: write
-      attestations: write
     steps:
-      - name: Checkout release tag
-        uses: actions/checkout@v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          ref: ${{ needs.release.outputs.tag }}
-
-      - name: Set up Java
-        uses: actions/setup-java@v6
-        with:
-          java-version: "17"
-          distribution: "temurin"
-          cache: "maven"
-
-      - name: Build release artifacts at tagged commit
-        run: mvn -B -ntp package -DskipTests -Dgpg.skip=true
-
-      - name: Attest build provenance for release artifacts
-        uses: actions/attest-build-provenance@v4
-        with:
-          subject-path: |
-            target/elearning-module-parser-*.jar
-            !target/elearning-module-parser-*-sources.jar
-            !target/elearning-module-parser-*-javadoc.jar
-
-      - name: Locate release SBOM
-        id: sbom
-        shell: bash
+          name: release-input
+          path: release
+      - name: Verify checksums and stage assets before publishing
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.release.outputs.tag }}
+          VERSION: ${{ needs.release.outputs.version }}
+          MANIFEST: ${{ needs.attest.outputs.manifest }}
         run: |
           set -euo pipefail
-          pattern='elearning-module-parser-*-cyclonedx.json'
-          sboms=()
-          while IFS= read -r sbom; do
-            sboms+=("${sbom}")
-          done < <(find target -maxdepth 1 -type f -name "${pattern}" -print | sort)
-          if [[ "${#sboms[@]}" -ne 1 ]]; then
-            printf 'Expected exactly one CycloneDX JSON SBOM, found %s:\n' "${#sboms[@]}" >&2
-            printf '%s\n' "${sboms[@]}" >&2
-            exit 1
-          fi
-          echo "path=${sboms[0]}" >> "$GITHUB_OUTPUT"
-
-      - name: Attest SBOM for release artifacts
-        uses: actions/attest-sbom@v4
-        with:
-          subject-path: |
-            target/elearning-module-parser-*.jar
-            !target/elearning-module-parser-*-sources.jar
-            !target/elearning-module-parser-*-javadoc.jar
-          sbom-path: ${{ steps.sbom.outputs.path }}
-
-      - name: Upload SBOM to GitHub Release
-        run: |
-          TAG="${{ needs.release.outputs.tag }}"
-          if gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release upload "${TAG}" \
-              target/elearning-module-parser-*-cyclonedx.json \
-              target/elearning-module-parser-*-cyclonedx.xml \
-              --clobber
+          printf '%s' "$MANIFEST" | base64 --decode > SHA256SUMS
+          sha256sum --check --strict SHA256SUMS
+          base="elearning-module-parser-$VERSION-cyclonedx"
+          assets=("$base.json" "$base.xml" SHA256SUMS)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            if [[ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" == true ]]; then
+              gh release upload "$TAG" "${assets[@]}" --clobber
+              gh release edit "$TAG" --draft=false
+            else
+              # A retry may see a published immutable release. Verify it without edits.
+              mkdir published
+              for asset in "${assets[@]}"; do
+                gh release download "$TAG" --pattern "$asset" --dir published
+                cmp "$asset" "published/$asset"
+              done
+            fi
           else
-            gh release create "${TAG}" \
-              target/elearning-module-parser-*-cyclonedx.json \
-              target/elearning-module-parser-*-cyclonedx.xml \
-              --title "${TAG}" \
-              --generate-notes
+            gh release create "$TAG" "${assets[@]}" --verify-tag --title "$TAG" --generate-notes
           fi
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
