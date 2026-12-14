@@ -11,7 +11,14 @@ and Git tag. Re-run only the failed downstream jobs while the original release-i
 artifact is available. Never rerun a successful Central publish. If the original files
 are missing, recover the exact published bytes before attempting a repair.
 
-Before transferring the repository, confirm the new repository URL in the POM's SCM
-and distribution settings, Central namespace access, the release identity's repository
-access, and main branch protections. Preserve the existing Maven coordinates. Apply the
-eLearnKit security configuration for custom CodeQL workflows after transfer.
+## Repository and publishing identities
+
+The source and GitHub Packages repository is [elearnkit/parser-java](https://github.com/elearnkit/parser-java).
+Keep the Maven coordinates `dev.jcputney:elearning-module-parser` and the Java package
+namespace unchanged. GitHub Packages receives snapshots from main. The manual Release
+workflow publishes to Maven Central.
+
+Before the first Central release under eLearnKit, confirm that the release identity can
+push the release tag, version commits and documentation updates under the current main
+branch protections. Check access to the existing Central namespace and signing identity.
+Keep the custom CodeQL workflow enabled.
