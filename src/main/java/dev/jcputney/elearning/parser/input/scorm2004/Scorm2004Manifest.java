@@ -37,6 +37,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -523,7 +524,7 @@ public final class Scorm2004Manifest implements PackageManifest {
             getObjectiveMappings(item).map(Scorm2004ObjectiveMapping::getTargetObjectiveID),
             getAdlObjectiveMappings(item).map(MapInfo::getTargetObjectiveID)))
         .filter(id -> id != null && !id.isEmpty()) // Filter non-null and non-empty IDs
-        .collect(Collectors.toSet());
+        .collect(Collectors.toCollection(LinkedHashSet::new));
   }
 
   /**

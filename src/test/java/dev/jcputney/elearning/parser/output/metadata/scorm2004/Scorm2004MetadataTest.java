@@ -29,15 +29,13 @@ import dev.jcputney.elearning.parser.input.scorm2004.ims.cp.Scorm2004Organizatio
 import dev.jcputney.elearning.parser.input.scorm2004.ims.cp.Scorm2004Organizations;
 import dev.jcputney.elearning.parser.input.scorm2004.ims.cp.Scorm2004Resource;
 import dev.jcputney.elearning.parser.input.scorm2004.ims.cp.Scorm2004Resources;
-import dev.jcputney.elearning.parser.input.scorm2004.ims.ss.objective.Scorm2004Objective;
-import dev.jcputney.elearning.parser.input.scorm2004.ims.ss.objective.Scorm2004ObjectiveMapping;
-import dev.jcputney.elearning.parser.input.scorm2004.ims.ss.objective.Scorm2004Objectives;
 import dev.jcputney.elearning.parser.input.scorm2004.ims.ss.sequencing.ControlMode;
 import dev.jcputney.elearning.parser.input.scorm2004.ims.ss.sequencing.Sequencing;
 import dev.jcputney.elearning.parser.input.scorm2004.ims.ss.sequencing.SequencingRule;
 import dev.jcputney.elearning.parser.input.scorm2004.ims.ss.sequencing.SequencingRules;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
@@ -67,15 +65,6 @@ class Scorm2004MetadataTest {
 
   @Mock
   private Sequencing mockSequencing;
-
-  @Mock
-  private Scorm2004Objectives mockObjectives;
-
-  @Mock
-  private Scorm2004Objective mockObjective;
-
-  @Mock
-  private Scorm2004ObjectiveMapping mockObjectiveMapping;
 
   @Mock
   private Scorm2004CourseMetadata mockMetadata;
@@ -338,43 +327,23 @@ class Scorm2004MetadataTest {
   }
 
   @Test
-  void testGetGlobalObjectiveIds_WithValidObjectives_ReturnsIds() {
-    // Arrange
-    when(mockManifest.getOrganizations()).thenReturn(mockOrganizations);
-    when(mockOrganizations.getOrganizationList()).thenReturn(List.of(mockOrganization));
-    when(mockOrganization.getItems()).thenReturn(List.of(mockItem));
-    when(mockItem.getSequencing()).thenReturn(mockSequencing);
-    when(mockSequencing.getObjectives()).thenReturn(mockObjectives);
-    when(mockObjectives.getObjectiveList()).thenReturn(List.of(mockObjective));
-    when(mockObjective.getMapInfo()).thenReturn(List.of(mockObjectiveMapping));
-    when(mockObjectiveMapping.getTargetObjectiveID()).thenReturn("objective1");
+  void globalObjectiveIdsCopyTheManifestResult() {
+    var targets = new LinkedHashSet<>(List.of("Z", "A"));
+    when(mockManifest.getGlobalObjectiveIds()).thenReturn(targets);
 
-    Scorm2004Metadata metadata =
-        Scorm2004Metadata.create(mockManifest, false);
+    var metadata = Scorm2004Metadata.create(mockManifest, false);
+    targets.clear();
 
-    // Act
-    Set<String> globalIds = metadata.getGlobalObjectiveIds();
-
-    // Assert
-    assertEquals(1, globalIds.size());
-    assertTrue(globalIds.contains("objective1"));
+    assertEquals(List.of("Z", "A"), List.copyOf(metadata.getGlobalObjectiveIds()));
   }
 
   @Test
   void testGetGlobalObjectiveIds_EmptyObjectives_ReturnsEmptySet() {
-    // Arrange
-    when(mockManifest.getOrganizations()).thenReturn(mockOrganizations);
-    when(mockOrganizations.getOrganizationList()).thenReturn(List.of(mockOrganization));
-    when(mockOrganization.getItems()).thenReturn(Collections.emptyList());
+    when(mockManifest.getGlobalObjectiveIds()).thenReturn(Set.of());
 
-    Scorm2004Metadata metadata =
-        Scorm2004Metadata.create(mockManifest, false);
+    var metadata = Scorm2004Metadata.create(mockManifest, false);
 
-    // Act
-    Set<String> globalIds = metadata.getGlobalObjectiveIds();
-
-    // Assert
-    assertTrue(globalIds.isEmpty());
+    assertTrue(metadata.getGlobalObjectiveIds().isEmpty());
   }
 
   @Test
