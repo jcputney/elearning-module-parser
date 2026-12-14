@@ -1,0 +1,22 @@
+name: Parser specification
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  parity:
+    name: Shared parser cases
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: elearnkit/parser-spec@cda5dd57324cf4c0061baf4ac07173fbacf24d64 # v0.1.0-draft.2
+        with:
+          implementation: Java

@@ -259,6 +259,27 @@ Guidelines:
 - Tests use JUnit 5 and jqwik; integration fixtures live under `src/test/resources/modules`
 - Pull requests should include updated tests and pass CI
 
+### Cross-language conformance
+
+The test-only Java adapter runs the shared [parser-spec](https://github.com/elearnkit/parser-spec)
+cases against directories and ZIPs using the default parser settings. With Java 17+ and
+Python 3.11+ on Linux or macOS, run these commands from the project root.
+
+```bash
+git clone https://github.com/elearnkit/parser-spec.git ../parser-spec
+spec_sha=$(sed -n 's/.*uses: elearnkit\/parser-spec@\([a-f0-9]*\).*/\1/p' .github/workflows/parser-spec.yml)
+git -C ../parser-spec checkout --detach "$spec_sha"
+python3 -m venv ../parser-spec/.venv
+source ../parser-spec/.venv/bin/activate
+python3 -m pip install -r ../parser-spec/requirements.txt
+./scripts/check-parser-spec.sh ../parser-spec
+```
+
+[The workflow](.github/workflows/parser-spec.yml) pins the specification by commit.
+Review proposed pin updates against the [change history](https://github.com/elearnkit/parser-spec/blob/main/CHANGELOG.md)
+and the per-format results in the job summary. Normal Maven builds remain independent
+of Python and the external specification.
+
 ### Local batch comparison
 
 Run the standalone test-classpath runner from the project root on Linux or macOS.
