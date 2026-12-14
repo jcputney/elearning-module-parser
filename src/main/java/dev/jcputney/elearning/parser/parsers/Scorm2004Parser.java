@@ -128,7 +128,7 @@ public final class Scorm2004Parser extends BaseParser<Scorm2004Metadata, Scorm20
       return;
     }
 
-    new ScormMetadataLoader(this).load(manifest);
+    new ScormMetadataLoader(moduleFileProvider).load(manifest);
   }
 
   @Override

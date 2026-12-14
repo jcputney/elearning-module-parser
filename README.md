@@ -1,6 +1,7 @@
 # eLearning Module Parser
 
 [![Build][build-badge]][build-link]
+[![Test coverage][coverage-badge]][coverage-link]
 [![License][license-badge]][license-link]
 [![Maven Central][maven-badge]][maven-link]
 [![Java 17+][java-badge]][java-link]
@@ -295,6 +296,10 @@ to version 1.0.0 and later.
 [build-badge]: https://img.shields.io/badge/build-GitHub%20Actions-blue
 
 [build-link]: https://github.com/jcputney/elearning-module-parser/actions
+
+[coverage-badge]: https://qlty.sh/gh/jcputney/projects/elearning-module-parser/coverage.svg
+
+[coverage-link]: https://github.com/jcputney/elearning-module-parser/actions/workflows/snapshot.yml?query=branch%3Amain+event%3Apush
 
 [license-badge]: https://img.shields.io/badge/license-Apache%202.0-blue.svg
 

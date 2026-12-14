@@ -300,31 +300,14 @@ public abstract sealed class BaseParser<T extends ModuleMetadata<M>, M extends P
   }
 
   /**
-   * Loads an external LOM metadata file into the specified LoadableMetadata object.
-   * <p>
-   * This method reads the external metadata file and sets the LOM object in the LoadableMetadata
-   * instance if the file exists and can be parsed.
-   * </p>
-   * <p>
-   * If the external metadata file doesn't exist or can't be parsed, the LoadableMetadata object
-   * won't be modified.
-   * </p>
-   * <p>
-   * This method is intended to be used by parsers that support external metadata files, such as
-   * SCORM 1.2 and SCORM 2004.
-   * </p>
+   * Loads external LOM metadata when present. Retained for compatibility.
    *
-   * @param subMetadata The LoadableMetadata object to load the external metadata into.
-   * @throws XMLStreamException If an error occurs while parsing the XML.
-   * @throws IOException If an error occurs while reading the file.
-   * @throws IllegalArgumentException if subMetadata is null
+   * @param subMetadata metadata to populate, or null to skip loading
+   * @throws XMLStreamException if the metadata XML cannot be parsed
+   * @throws IOException if the metadata file cannot be read
    */
   protected void loadExternalMetadataIntoMetadata(LoadableMetadata subMetadata)
       throws XMLStreamException, IOException {
-    if (subMetadata == null) {
-      return;
-    }
-
-    XmlParsingUtils.loadExternalMetadataIntoMetadata(subMetadata, moduleFileProvider);
+    new ScormMetadataLoader(moduleFileProvider).loadMetadata(subMetadata);
   }
 }
