@@ -3,28 +3,34 @@ updates:
   - package-ecosystem: "maven"
     directory: "/"
     schedule:
-      interval: "daily"
-    open-pull-requests-limit: 20
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
     groups:
       aws-sdk:
+        update-types: [minor, patch]
         patterns:
           - "software.amazon.awssdk:*"
       jackson:
+        update-types: [minor, patch]
         patterns:
           - "com.fasterxml.jackson.core:*"
           - "com.fasterxml.jackson.dataformat:*"
           - "com.fasterxml.jackson.datatype:*"
           - "com.fasterxml.jackson.module:*"
       mockito:
+        update-types: [minor, patch]
         patterns:
           - "org.mockito:*"
 
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "daily"
-    open-pull-requests-limit: 20
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
     groups:
       actions-attest:
+        update-types: [minor, patch]
         patterns:
           - "actions/attest-*"
