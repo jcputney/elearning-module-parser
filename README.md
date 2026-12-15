@@ -34,14 +34,14 @@ The library is published to Maven Central.
 <dependency>
    <groupId>dev.jcputney</groupId>
    <artifactId>elearning-module-parser</artifactId>
-   <version>1.2.2</version>
+   <version>1.2.3</version>
 </dependency>
 ```
 
 ### Gradle (Kotlin DSL)
 
 ```kotlin
-implementation("dev.jcputney:elearning-module-parser:1.2.2")
+implementation("dev.jcputney:elearning-module-parser:1.2.3")
 ```
 
 ### Optional dependencies
@@ -354,3 +354,10 @@ Oracle does not sponsor or endorse this independent project.
 [java-badge]: https://img.shields.io/badge/java-17%2B-blue.svg
 
 [java-link]: https://adoptium.net/
+
+## Maintainer release
+
+Update the POM version, SCM tag, installation examples and issue template in a release PR.
+After checks and review, tag its merge commit with the matching `vX.Y.Z` and run
+**Release** on that tag. Verify Maven Central and the GitHub release before opening
+the next snapshot PR with the SCM tag reset to `HEAD`.

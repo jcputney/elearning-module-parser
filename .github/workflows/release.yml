@@ -9,23 +9,25 @@ on:
 
 jobs:
   release:
-    if: github.ref == 'refs/heads/main'
+    if: startsWith(github.ref, 'refs/tags/v')
     permissions:
-      contents: write
-      packages: write
+      contents: read
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.publish.outputs.tag }}
       version: ${{ steps.publish.outputs.version }}
     steps:
-      # Checkout with RELEASE_TOKEN, a fine-grained PAT owned by a repo admin
-      # with Contents and Workflows write access. actions/checkout configures
-      # git's HTTPS credential header, so release commits and the post-release
-      # docs commit can bypass the protected-branch required-check gate.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-          token: ${{ secrets.RELEASE_TOKEN }}
+          persist-credentials: false
+      - name: Verify reviewed release
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor HEAD origin/main
+          version=$(python3 -c 'import xml.etree.ElementTree as ET; print(ET.parse("pom.xml").findtext("{*}version"))')
+          [[ "$version" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]]
+          test "$GITHUB_REF_NAME" = "v$version"
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           java-version: "17"
@@ -40,32 +42,21 @@ jobs:
       - name: Publish package to Maven Central
         id: publish
         run: |
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # pom.xml keeps an SSH developerConnection for local release runs.
-          # In CI, rewrite that URL to HTTPS so maven-release-plugin pushes
-          # with the RELEASE_TOKEN credential installed by actions/checkout.
-          git config --global url."https://github.com/".insteadOf "git@github.com:"
-          ./mvnw -B -ntp -Dstyle.color=always release:prepare
-          TAG=$(grep '^scm.tag=' release.properties | cut -d'=' -f2)
-          VERSION=${TAG#v}
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-          ./mvnw -B -ntp -Dstyle.color=always release:perform -DconnectionUrl=scm:git:https://github.com/${REPO}.git
-          echo "Released ${TAG} 🚀" >> $GITHUB_STEP_SUMMARY
+          set -euo pipefail
+          ./mvnw -B -ntp -Pcentral clean deploy
+          echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+          echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
         env:
           OSSRH_USERNAME: ${{ secrets.OSSRH_USERNAME }}
           OSSRH_TOKEN: ${{ secrets.OSSRH_TOKEN }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
-          REPO: ${{ github.repository }}
 
-      # Use the perform checkout's deployed bytes, never a second JAR build.
       - name: Collect the Central release files
         env:
           VERSION: ${{ steps.publish.outputs.version }}
         run: |
           set -euo pipefail
-          base="target/checkout/target/elearning-module-parser-$VERSION"
+          base="target/elearning-module-parser-$VERSION"
           mkdir release-input
           cp "$base.jar" "$base-cyclonedx.json" "$base-cyclonedx.xml" release-input/
 
@@ -74,36 +65,6 @@ jobs:
           name: release-input
           path: release-input/
           if-no-files-found: error
-
-      - name: Update documentation with released version
-        env:
-          # Consume the version exported by the publish step. release.properties
-          # is unreliable here because release:perform deletes it during cleanup.
-          VERSION: ${{ steps.publish.outputs.version }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          if [[ -z "$VERSION" ]]; then
-            echo "::error::Empty version output from publish step; refusing to strip doc versions"
-            exit 1
-          fi
-
-          # Update Maven dependency version (only the line after the library artifactId)
-          sed -i '/<artifactId>elearning-module-parser<\/artifactId>/{n;s/<version>.*<\/version>/<version>'"${VERSION}"'<\/version>/}' README.md
-
-          # Update Gradle dependency version
-          sed -i "s/dev\.jcputney:elearning-module-parser:.*\")/dev.jcputney:elearning-module-parser:${VERSION}\")/" README.md
-
-          # Update example version in bug report template
-          sed -i "s/Library version: (e.g., .*)/Library version: (e.g., ${VERSION})/" .github/ISSUE_TEMPLATE/bug_report.md
-
-          if git diff --quiet; then
-            echo "No documentation version changes needed"
-          else
-            git add README.md .github/ISSUE_TEMPLATE/bug_report.md
-            git commit -m "docs: update version references to ${VERSION}"
-            git push
-          fi
-
 
   attest:
     needs: release
