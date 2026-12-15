@@ -6,7 +6,11 @@ package dev.jcputney.elearning.parser.conformance;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.cfg.JsonNodeFeature;
+import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import dev.jcputney.elearning.parser.api.FileAccess;
 import dev.jcputney.elearning.parser.exception.ManifestParseException;
 import dev.jcputney.elearning.parser.exception.ModuleDetectionException;
@@ -39,6 +43,15 @@ public final class ParserSpecAdapter {
 
   private static final ObjectMapper JSON = new ObjectMapper();
 
+  // Jackson reflection and immutable map iteration can vary across JVM launches.
+  // Sort every JSON object after serialization, including objects nested inside arrays.
+  private static final ObjectMapper FULL = JsonMapper.builder()
+      .addModule(new JavaTimeModule())
+      .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+      .disable(JsonNodeFeature.STRIP_TRAILING_BIGDECIMAL_ZEROES)
+      .enable(JsonNodeFeature.WRITE_PROPERTIES_SORTED)
+      .build();
+
   private ParserSpecAdapter() {
   }
 
@@ -47,14 +60,20 @@ public final class ParserSpecAdapter {
     var output = new PrintWriter(System.out, true, StandardCharsets.UTF_8);
     String line;
     while ((line = input.readLine()) != null) {
-      output.println(JSON.writeValueAsString(handle(JSON.readTree(line))));
+      output.print(response(JSON.readTree(line)) + "\n");
+      output.flush();
     }
+  }
+
+  static String response(JsonNode request) throws IOException, ModuleException {
+    var result = handle(request);
+    return (request.path("protocol").asInt() == 4 ? FULL : JSON).writeValueAsString(result);
   }
 
   static ObjectNode handle(JsonNode request) throws IOException, ModuleException {
     int protocol = request.has("protocol") ? request.path("protocol").asInt() : 1;
     if (request.has("protocol") && (!request.get("protocol").isIntegralNumber()
-        || !request.get("protocol").canConvertToInt() || (protocol != 2 && protocol != 3))) {
+        || !request.get("protocol").canConvertToInt() || (protocol < 2 || protocol > 4))) {
       throw new IllegalArgumentException("Unsupported adapter protocol");
     }
     if (!request.isObject() || request.size() != (protocol == 1 ? 1 : 2)
@@ -77,6 +96,11 @@ public final class ParserSpecAdapter {
     } catch (ModuleDetectionException | ManifestParseException | ModuleParsingException e) {
       var category = e instanceof ModuleDetectionException ? "DETECTION" : "PARSE";
       var out = JSON.createObjectNode().put("error", category);
+      if (protocol == 4) {
+        out.set("validation", FULL.valueToTree(e instanceof ModuleParsingException error
+            ? error.getValidationResult() : null));
+        return out;
+      }
       if (protocol >= 2) {
         var validation = e instanceof ModuleParsingException error
             ? error.getValidationResult() : null;
@@ -118,6 +142,9 @@ public final class ParserSpecAdapter {
 
   private static ObjectNode metadata(FileAccess files, int protocol) throws ModuleException {
     var result = new DefaultModuleParserFactory(files).getParser().parseAndValidate();
+    if (protocol == 4) {
+      return FULL.valueToTree(result);
+    }
     var metadata = result.metadata();
     ObjectNode out = JSON.createObjectNode();
     out.put("moduleType", metadata.getModuleType().name());

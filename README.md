@@ -264,6 +264,20 @@ Guidelines:
 
 ### Cross-language conformance
 
+Java defines the gold standard for complete parser output. Protocol 4 serializes
+the entire default `parseAndValidate()` result, including nested manifests,
+derived metadata, validation messages and suggested fixes. A change to the
+serialized result requires explicit review of the corresponding full records
+in the specification. Preserve protocol 3 checks for convenience getters
+excluded from Jackson serialization.
+
+The adapter registers Jackson's `JavaTimeModule`, disables
+`WRITE_DATES_AS_TIMESTAMPS` and `STRIP_TRAILING_BIGDECIMAL_ZEROES`, and enables
+`WRITE_PROPERTIES_SORTED` on the JSON tree. This gives stable object order across
+JVM launches while retaining array order and decimal scale. A plain application
+`ObjectMapper` can produce a different byte sequence. A fatal parse returns its
+error category and the complete validation result when available.
+
 The test-only Java adapter runs the shared [elearning-parser-spec](https://github.com/elearnkit/elearning-parser-spec)
 cases against directories and ZIPs using the default parser settings. With Java 17+ and
 Python 3.11+ on Linux or macOS, run these commands from the project root.
