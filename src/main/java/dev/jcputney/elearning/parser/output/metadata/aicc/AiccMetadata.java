@@ -22,6 +22,7 @@ import dev.jcputney.elearning.parser.input.aicc.prereq.AiccPrerequisiteExpressio
 import dev.jcputney.elearning.parser.input.aicc.prereq.AiccPrerequisiteParser;
 import dev.jcputney.elearning.parser.output.metadata.BaseModuleMetadata;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -1083,7 +1084,7 @@ public class AiccMetadata extends BaseModuleMetadata<AiccManifest> {
    * @return an unmodifiable list of assignable unit names
    */
   public List<String> getAssignableUnitNames() {
-    return List.copyOf(assignableUnitNames);
+    return Collections.unmodifiableList(new ArrayList<>(assignableUnitNames));
   }
 
   /**

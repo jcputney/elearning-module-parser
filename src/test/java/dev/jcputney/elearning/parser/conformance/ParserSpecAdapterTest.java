@@ -67,10 +67,31 @@ class ParserSpecAdapterTest {
   }
 
   @Test
+  void fullResponseIncludesTheManifestAndAllValidationProperties() throws Exception {
+    var request = JSON.createObjectNode().put("path", root.toString()).put("protocol", 4);
+    assertEquals("{\"error\":\"DETECTION\",\"validation\":null}", ParserSpecAdapter.response(request));
+    Files.writeString(root.resolve("tincan.xml"), """
+        <tincan xmlns="http://projecttincan.com/tincan.xsd">
+          <activities><activity id="urn:lesson" type="urn:course">
+            <name lang="fr">Été</name><launch>lesson.html</launch>
+          </activity></activities>
+        </tincan>
+        """);
+    String wire = ParserSpecAdapter.response(request);
+    var tree = JSON.readTree(wire);
+    assertEquals("Été", tree.at("/metadata/manifest/activities/0/names/0/value").textValue());
+    assertEquals(JSON.nullNode(), tree.at("/metadata/manifest/activities/0/descriptions"));
+    assertEquals("urn:lesson", tree.at("/metadata/launchActivityId").textValue());
+    assertEquals("{\"allIssues\":[],\"errors\":[],\"valid\":true,\"warnings\":[]}",
+        tree.required("validation").toString());
+    assertEquals(wire, ParserSpecAdapter.response(request));
+  }
+
+  @Test
   void rejectsUnsupportedProtocols() {
     var request = JSON.createObjectNode().put("path", root.toString());
     assertThrows(IllegalArgumentException.class,
-        () -> ParserSpecAdapter.handle(request.put("protocol", 4)));
+        () -> ParserSpecAdapter.handle(request.put("protocol", 5)));
     assertThrows(IllegalArgumentException.class,
         () -> ParserSpecAdapter.handle(request.put("protocol", "2")));
   }
