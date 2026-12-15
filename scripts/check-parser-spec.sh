@@ -8,6 +8,4 @@ fi
 spec=$(cd "$1" && pwd)
 cd "$(dirname "$0")/.."
 ./mvnw -B -ntp test-compile dependency:build-classpath -Dmdep.outputFile=target/spec-classpath
-classpath="target/test-classes:target/classes:$(cat target/spec-classpath)"
-python3 "$spec/runner/run.py" -- java -cp "$classpath" \
-  dev.jcputney.elearning.parser.conformance.ParserSpecAdapter
+exec python3 "$spec/runner/run.py" -- ./scripts/parser-adapter.sh
