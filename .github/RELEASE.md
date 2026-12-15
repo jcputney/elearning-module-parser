@@ -9,6 +9,16 @@ The workflow passes the deployed JAR and both CycloneDX files to a separate job 
 verification and attestation. The GitHub release includes the JSON and XML SBOMs and
 SHA256SUMS, including the checksum of the Central JAR.
 
+To check the public release, run the following in an empty directory with
+`version` set to the published Maven version, for example `version=1.2.3`.
+
+```sh
+artifact=elearning-module-parser
+gh release download "v$version" --repo elearnkit/elearning-parser-java
+curl -fSLO "https://repo.maven.apache.org/maven2/dev/jcputney/$artifact/$version/$artifact-$version.jar"
+sha256sum --check --strict SHA256SUMS
+```
+
 For a release with a failed attestation or asset upload, first confirm the Central version
 and Git tag. Re-run only the failed downstream jobs while the original release-input
 artifact is available. Never rerun a successful Central publish. If the original files
