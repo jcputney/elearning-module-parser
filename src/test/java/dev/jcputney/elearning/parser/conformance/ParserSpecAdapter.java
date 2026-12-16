@@ -12,6 +12,7 @@ import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import dev.jcputney.elearning.parser.api.FileAccess;
+import dev.jcputney.elearning.parser.api.ParseResult;
 import dev.jcputney.elearning.parser.exception.ManifestParseException;
 import dev.jcputney.elearning.parser.exception.ModuleDetectionException;
 import dev.jcputney.elearning.parser.exception.ModuleException;
@@ -51,6 +52,11 @@ public final class ParserSpecAdapter {
       .disable(JsonNodeFeature.STRIP_TRAILING_BIGDECIMAL_ZEROES)
       .enable(JsonNodeFeature.WRITE_PROPERTIES_SORTED)
       .build();
+
+  /** Encode a parsed result with the same tree conversion and ordering as protocol 4. */
+  public static String fullJsonForBenchmark(ParseResult<?> result) throws IOException {
+    return FULL.writeValueAsString(FULL.valueToTree(result));
+  }
 
   private ParserSpecAdapter() {
   }
