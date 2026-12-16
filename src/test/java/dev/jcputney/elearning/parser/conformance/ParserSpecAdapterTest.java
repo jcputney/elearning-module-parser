@@ -7,9 +7,11 @@ package dev.jcputney.elearning.parser.conformance;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.jcputney.elearning.parser.parsers.Scorm12StagesBenchmark;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.zip.ZipEntry;
@@ -23,6 +25,23 @@ class ParserSpecAdapterTest {
 
   @TempDir
   Path root;
+
+  @Test
+  void stageBenchmarksReturnTheProtocolFourResponse() throws Exception {
+    var benchmark = new Scorm12StagesBenchmark();
+    benchmark.archive = Path.of("src/test/resources/modules/zips/scorm12.zip")
+        .toAbsolutePath().toString();
+    var request = JSON.createObjectNode().put("path", benchmark.archive).put("protocol", 4);
+    String expected = ParserSpecAdapter.response(request);
+    assertTrue(JSON.readTree(expected).hasNonNull("metadata"));
+    benchmark.setup();
+    try {
+      assertEquals(expected, benchmark.serialize());
+      assertEquals(expected, benchmark.fullResponse());
+    } finally {
+      benchmark.close();
+    }
+  }
 
   @Test
   void rejectsInvalidRequests() throws Exception {
