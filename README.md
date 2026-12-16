@@ -96,7 +96,7 @@ try(ZipFileAccess access = new ZipFileAccess("path/to/module.zip")) {
   A later activity cannot supply a missing launch URL for the first.
   `XapiMetadata.getLocalizedLaunches()` maps first-activity launch alternatives by language.
   `TincanActivity.getExtensions()` exposes optional text values declared using the
-  [eLearnKit extension convention](https://github.com/elearnkit/elearning-parser-spec/blob/04b464c19a7c4432f832303041380601a7b32c4c/specification/contract.md).
+  [eLearnKit extension convention](https://github.com/elearnkit/elearning-parser-spec/blob/95b67a78ee5baed218a00afacbc0ac3165858c53/specification/contract.md).
 
 Both SCORM editions load external metadata even when resource file checks are disabled (the
 default). Enable checks with `-Delearning.parser.validateFileExists=true`. A file without an
