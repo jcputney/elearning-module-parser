@@ -25,14 +25,16 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 import javax.xml.stream.XMLStreamException;
 import org.junit.jupiter.api.Test;
 
@@ -172,24 +174,25 @@ class XmlParsingUtilsTest {
 
   @Test
   void testConcurrentXmlParsing() throws Exception {
-    String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><root><child>value</child></root>";
-    int threadCount = 10;
-    CountDownLatch latch = new CountDownLatch(threadCount);
-    AtomicInteger errors = new AtomicInteger(0);
-    for (int i = 0; i < threadCount; i++) {
-      new Thread(() -> {
-        try {
-          XmlParsingUtils.parseXmlToObject(new ByteArrayInputStream(xml.getBytes()), Object.class,
-              "test.xml");
-        } catch (Exception e) {
-          errors.incrementAndGet();
-        } finally {
-          latch.countDown();
-        }
-      }).start();
+    var pool = Executors.newFixedThreadPool(8);
+    var start = new CountDownLatch(1);
+    var results = new ArrayList<Future<TestXmlClass>>();
+    try {
+      for (int i = 0; i < 100; i++) {
+        String xml = "<TestXmlClass><value>" + i + "</value></TestXmlClass>";
+        results.add(pool.submit(() -> {
+          start.await();
+          return XmlParsingUtils.parseXmlToObject(
+              new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)), TestXmlClass.class);
+        }));
+      }
+      start.countDown();
+      for (int i = 0; i < results.size(); i++) {
+        assertEquals(i, results.get(i).get(10, TimeUnit.SECONDS).getValue());
+      }
+    } finally {
+      pool.shutdownNow();
     }
-    latch.await(10, TimeUnit.SECONDS);
-    assertThat(errors.get()).isZero();
   }
 
   @Test
