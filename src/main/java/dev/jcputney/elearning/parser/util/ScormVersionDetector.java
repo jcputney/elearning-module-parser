@@ -25,15 +25,16 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import javax.xml.XMLConstants;
-import javax.xml.parsers.DocumentBuilder;
-import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
-import org.w3c.dom.Document;
-import org.w3c.dom.Element;
-import org.xml.sax.ErrorHandler;
+import javax.xml.parsers.SAXParser;
+import javax.xml.parsers.SAXParserFactory;
+import org.xml.sax.Attributes;
 import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
+import org.xml.sax.SAXNotRecognizedException;
+import org.xml.sax.SAXNotSupportedException;
 import org.xml.sax.SAXParseException;
+import org.xml.sax.helpers.DefaultHandler;
 
 /**
  * Utility class for detecting the version of SCORM modules based on their manifest files.
@@ -48,6 +49,8 @@ import org.xml.sax.SAXParseException;
  * <p>If the version can't be determined with certainty, the class defaults to SCORM 1.2.
  */
 public final class ScormVersionDetector {
+
+  private static SAXParserFactory factory;
 
   /**
    * Private constructor to prevent instantiation.
@@ -65,7 +68,7 @@ public final class ScormVersionDetector {
    *
    * @param fileAccess the FileAccess implementation to use for accessing the manifest file
    * @return the detected SCORM version as a {@link ModuleType} (SCORM_12 or SCORM_2004)
-   * @throws ParserConfigurationException if a DocumentBuilder can't be created
+   * @throws ParserConfigurationException if the SAX parser cannot be configured
    * @throws IOException if an I/O error occurs while reading the manifest file
    * @throws SAXException if a parsing error occurs while reading the manifest file
    */
@@ -75,46 +78,57 @@ public final class ScormVersionDetector {
       throw new IllegalArgumentException("FileAccess cannot be null");
     }
 
-    DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-    factory.setNamespaceAware(true);
-    factory.setExpandEntityReferences(false);
-    factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
-    trySetAttribute(factory, XMLConstants.ACCESS_EXTERNAL_DTD, "");
-    trySetAttribute(factory, XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
-    factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
-    byte[] manifestBytes = readManifestBytes(fileAccess);
-    Document document = parseManifest(factory, manifestBytes);
-
-    // Check schema version
-    Element schemaElement = (Element) document
-        .getElementsByTagName("schema")
-        .item(0);
-    Element versionElement = (Element) document
-        .getElementsByTagName("schemaversion")
-        .item(0);
-    if (schemaElement != null && versionElement != null) {
-      String schema = schemaElement.getTextContent();
-      String version = versionElement.getTextContent();
-
-      if ("ADL SCORM".equalsIgnoreCase(schema)) {
-        if ("1.2".equalsIgnoreCase(version)) {
-          return SCORM_12;
-        } else if (version.startsWith("2004")) {
-          return SCORM_2004;
+    byte[] bytes = readManifestBytes(fileAccess);
+    try {
+      return scan(new InputSource(new ByteArrayInputStream(bytes)));
+    } catch (SAXException ex) {
+      if (!hasCharConversionCause(ex)) {
+        throw ex;
+      }
+      SAXException lastFailure = ex;
+      for (Charset charset : fallbackCharsets()) {
+        try {
+          InputSource source = new InputSource(new StringReader(new String(bytes, charset)));
+          source.setEncoding(charset.name());
+          return scan(source);
+        } catch (SAXException retry) {
+          lastFailure = retry;
         }
       }
+      throw lastFailure;
     }
+  }
 
-    // Check for SCORM 2004-specific namespaces (adlcp v1p3 for 3rd/4th, v1p2 for 2nd)
-    String adlcpNs = document
-        .getDocumentElement()
-        .getAttribute("xmlns:adlcp");
-    if (adlcpNs.contains("adlcp_v1p3") || adlcpNs.contains("adlcp_v1p2")) {
-      return SCORM_2004;
+  // Share configuration only. Each scan (including a charset retry) owns its parser and handler.
+  private static synchronized SAXParser newParser()
+      throws ParserConfigurationException, SAXException {
+    if (factory == null) {
+      SAXParserFactory configured = SAXParserFactory.newInstance();
+      configured.setNamespaceAware(true);
+      configured.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+      configured.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+      factory = configured;
     }
+    return factory.newSAXParser();
+  }
 
-    // Default to SCORM 1.2 if uncertain
-    return SCORM_12;
+  private static void denyExternalAccess(SAXParser parser, String property) {
+    try {
+      parser.setProperty(property, "");
+    } catch (SAXNotRecognizedException | SAXNotSupportedException ignored) {
+      // Older providers can lack these properties. Disallowing DOCTYPE above is mandatory.
+    }
+  }
+
+  private static ModuleType scan(InputSource source)
+      throws ParserConfigurationException, SAXException, IOException {
+    SAXParser parser = newParser();
+    denyExternalAccess(parser, XMLConstants.ACCESS_EXTERNAL_DTD);
+    denyExternalAccess(parser, XMLConstants.ACCESS_EXTERNAL_SCHEMA);
+    VersionHandler handler = new VersionHandler();
+    // Always consume the complete document. A late XML error must still fail detection.
+    parser.parse(source, handler);
+    return handler.version();
   }
 
   /**
@@ -136,100 +150,6 @@ public final class ScormVersionDetector {
     try (InputStream inputStream = fileAccess.getFileContents(manifestFile)) {
       return inputStream.readAllBytes();
     }
-  }
-
-  /**
-   * Parses the SCORM manifest file from the provided byte array using the given
-   * DocumentBuilderFactory. If the default parsing fails and the error cause is related to
-   * character encoding, this method attempts to parse using predefined fallback character sets.
-   *
-   * @param factory the DocumentBuilderFactory instance used for creating DocumentBuilder objects
-   * @param manifestBytes the byte array containing the manifest file contents
-   * @return a Document object representing the parsed SCORM manifest
-   * @throws ParserConfigurationException if an error occurs while configuring the DocumentBuilder
-   * @throws IOException if an I/O error occurs during the parsing process
-   * @throws SAXException if a parsing error occurs or if all parsing attempts fail
-   */
-  private static Document parseManifest(DocumentBuilderFactory factory, byte[] manifestBytes)
-      throws ParserConfigurationException, IOException, SAXException {
-    try {
-      return parseWithDefault(factory, manifestBytes);
-    } catch (SAXException ex) {
-      if (!hasCharConversionCause(ex)) {
-        throw ex;
-      }
-    }
-
-    SAXException lastFailure = null;
-    for (Charset charset : fallbackCharsets()) {
-      try {
-        return parseWithCharset(factory, manifestBytes, charset);
-      } catch (SAXException ex) {
-        lastFailure = ex;
-      }
-    }
-
-    if (lastFailure != null) {
-      throw lastFailure;
-    }
-    throw new SAXException("Unable to parse manifest contents with available encodings");
-  }
-
-  /**
-   * Parses an XML document from the provided byte array using the specified DocumentBuilderFactory.
-   * This method defaults to using the standard parse mechanism for creating a Document object.
-   *
-   * @param factory the DocumentBuilderFactory instance used to create DocumentBuilder objects
-   * @param manifestBytes the byte array containing the contents of the XML document to be parsed
-   * @return a Document object representing the parsed XML document
-   * @throws ParserConfigurationException if an error occurs while configuring the DocumentBuilder
-   * @throws IOException if an I/O error occurs during the parsing process
-   * @throws SAXException if a parsing error occurs while processing the XML document
-   */
-  private static Document parseWithDefault(DocumentBuilderFactory factory, byte[] manifestBytes)
-      throws ParserConfigurationException, IOException, SAXException {
-    DocumentBuilder builder = createDocumentBuilder(factory);
-    try (ByteArrayInputStream inputStream = new ByteArrayInputStream(manifestBytes)) {
-      return builder.parse(inputStream);
-    }
-  }
-
-  /**
-   * Parses an XML document from the provided byte array using the specified DocumentBuilderFactory
-   * and a given character set. This method allows parsing to account for the specified encoding.
-   *
-   * @param factory the DocumentBuilderFactory instance used to create DocumentBuilder objects
-   * @param manifestBytes the byte array containing the contents of the XML document to be parsed
-   * @param charset the character set to be used for decoding the byte array into a string
-   * @return a Document object representing the parsed XML document
-   * @throws ParserConfigurationException if an error occurs while configuring the DocumentBuilder
-   * @throws IOException if an I/O error occurs during the parsing process
-   * @throws SAXException if a parsing error occurs while processing the XML document
-   */
-  private static Document parseWithCharset(DocumentBuilderFactory factory, byte[] manifestBytes,
-      Charset charset)
-      throws ParserConfigurationException, IOException, SAXException {
-    DocumentBuilder builder = createDocumentBuilder(factory);
-    InputSource source = new InputSource();
-    source.setEncoding(charset.name());
-    source.setCharacterStream(new StringReader(new String(manifestBytes, charset)));
-    return builder.parse(source);
-  }
-
-  /**
-   * Creates a new instance of a {@link DocumentBuilder} using the specified
-   * {@link DocumentBuilderFactory}. The created builder utilizes a silent error handler to suppress
-   * warnings during XML parsing.
-   *
-   * @param factory the {@link DocumentBuilderFactory} used to create the {@link DocumentBuilder}
-   * @return a configured {@link DocumentBuilder} instance
-   * @throws ParserConfigurationException if a {@link DocumentBuilder} cannot be created
-   */
-  private static DocumentBuilder createDocumentBuilder(DocumentBuilderFactory factory)
-      throws ParserConfigurationException {
-    DocumentBuilder builder = factory.newDocumentBuilder();
-    builder.setErrorHandler(SilentErrorHandler.INSTANCE);
-    return builder;
   }
 
   /**
@@ -263,93 +183,90 @@ public final class ScormVersionDetector {
     return List.of(StandardCharsets.ISO_8859_1, Charset.forName("windows-1252"));
   }
 
-  /**
-   * Attempts to set a JAXP attribute on the given {@link DocumentBuilderFactory}, silently ignoring
-   * {@link IllegalArgumentException} if the underlying XML implementation does not recognize the
-   * attribute.
-   *
-   * <p>The {@code ACCESS_EXTERNAL_DTD} and {@code ACCESS_EXTERNAL_SCHEMA} properties are defined
-   * by JAXP 1.5 but were only required on {@code SAXParserFactory} and {@code SchemaFactory}.
-   * Support for them on {@code DocumentBuilderFactory} is implementation-dependent — stock JDK
-   * Xerces honors them, but some runtimes (e.g. an older Apache Xerces pulled in transitively, some
-   * Android runtimes) throw {@link IllegalArgumentException} when these attributes are set.
-   *
-   * <p>These attributes are defense-in-depth here. The primary XXE mitigation is
-   * {@code disallow-doctype-decl}, which is universally supported on JAXP parsers and is set
-   * alongside this call, so silently degrading when the attributes are unsupported is safe.
-   *
-   * @param factory the {@link DocumentBuilderFactory} to configure
-   * @param name the attribute name
-   * @param value the attribute value
-   */
-  private static void trySetAttribute(DocumentBuilderFactory factory, String name, Object value) {
-    try {
-      factory.setAttribute(name, value);
-    } catch (IllegalArgumentException ignored) {
-      // Attribute not recognized by this XML implementation — disallow-doctype-decl
-      // already blocks external entity resolution, so this is safe to ignore.
+  /** Match the first qualified names and descendant text used by DOM getElementsByTagName. */
+  private static final class VersionHandler extends DefaultHandler {
+
+    private final Field schema = new Field("schema", "ADL SCORM".length() + 1);
+    private final Field version = new Field("schemaversion", "2004".length());
+    private int depth;
+    private boolean scorm2004Namespace;
+
+    @Override
+    public void startPrefixMapping(String prefix, String uri) {
+      if (depth == 0 && "adlcp".equals(prefix)) {
+        scorm2004Namespace = uri.contains("adlcp_v1p3") || uri.contains("adlcp_v1p2");
+      }
+    }
+
+    @Override
+    public void startElement(String uri, String localName, String qName, Attributes attributes) {
+      depth++;
+      schema.start(qName, depth);
+      version.start(qName, depth);
+    }
+
+    @Override
+    public void characters(char[] ch, int start, int length) {
+      schema.append(ch, start, length);
+      version.append(ch, start, length);
+    }
+
+    @Override
+    public void endElement(String uri, String localName, String qName) {
+      schema.end(depth);
+      version.end(depth);
+      depth--;
+    }
+
+    @Override
+    public void error(SAXParseException error) throws SAXException {
+      throw error;
+    }
+
+    ModuleType version() {
+      if ("ADL SCORM".equalsIgnoreCase(schema.text.toString())) {
+        if ("1.2".contentEquals(version.text)) {
+          return SCORM_12;
+        }
+        if ("2004".contentEquals(version.text)) {
+          return SCORM_2004;
+        }
+      }
+      return scorm2004Namespace ? SCORM_2004 : SCORM_12;
     }
   }
 
-  /**
-   * SilentErrorHandler is a private singleton implementation of the {@link ErrorHandler} interface.
-   * It is designed to handle XML parsing errors in a silent or controlled manner.
-   * <p>
-   * This error handler ignores warnings, but propagates errors and fatal errors by throwing the
-   * corresponding {@link SAXParseException}. It is used in scenarios where suppressing warnings and
-   * handling critical errors explicitly is desired, such as XML parsing during SCORM version
-   * detection.
-   * <p>
-   * This class enforces the singleton pattern to ensure a single shared instance is used.
-   */
-  private static class SilentErrorHandler implements ErrorHandler {
+  /** Keep only enough text to distinguish exact matches from longer values and the 2004 prefix. */
+  private static final class Field {
 
-    private static final SilentErrorHandler INSTANCE = new SilentErrorHandler();
+    private final String name;
+    private final int limit;
+    private final StringBuilder text = new StringBuilder();
+    private int activeDepth;
+    private boolean seen;
 
-    /**
-     * Private constructor for the SilentErrorHandler singleton class. This constructor ensures that
-     * the class cannot be instantiated externally. SilentErrorHandler is a singleton implementation
-     * of the {@link ErrorHandler} interface, used for handling XML parsing errors in a controlled
-     * and silent manner.
-     */
-    private SilentErrorHandler() {
-      // singleton
+    Field(String name, int limit) {
+      this.name = name;
+      this.limit = limit;
     }
 
-    /**
-     * Handles XML parsing warnings during detection attempts. This method ignores all warnings,
-     * allowing detection processes to proceed without interruption.
-     *
-     * @param exception the {@link SAXParseException} instance representing the XML parse warning.
-     */
-    @Override
-    public void warning(SAXParseException exception) {
-      // ignore warnings during detection attempts
+    void start(String qName, int depth) {
+      if (!seen && name.equals(qName)) {
+        seen = true;
+        activeDepth = depth;
+      }
     }
 
-    /**
-     * Handles XML parsing errors that occur during detection attempts. This method propagates the
-     * error by throwing the provided {@link SAXParseException}.
-     *
-     * @param exception the {@link SAXParseException} instance representing the XML parse error.
-     * @throws SAXException if an XML parse error occurs.
-     */
-    @Override
-    public void error(SAXParseException exception) throws SAXException {
-      throw exception;
+    void append(char[] chars, int start, int length) {
+      if (activeDepth > 0 && text.length() < limit) {
+        text.append(chars, start, Math.min(length, limit - text.length()));
+      }
     }
 
-    /**
-     * Handles XML parsing fatal errors that occur during detection attempts. This method propagates
-     * the fatal error by throwing the provided {@link SAXParseException}.
-     *
-     * @param exception the {@link SAXParseException} instance representing the XML parse fatal
-     * error.
-     * @throws SAXException if a fatal XML parsing error occurs.
-     */
-    @Override
-    public void fatalError(SAXParseException exception) throws SAXException {
-      throw exception;
+    void end(int depth) {
+      if (activeDepth == depth) {
+        activeDepth = 0;
+      }
     }
   }
 }

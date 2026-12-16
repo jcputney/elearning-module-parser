@@ -38,6 +38,30 @@ class ScormVersionDetectorTest {
   private static Stream<Arguments> provideManifestData() {
     return Stream.of(
         Arguments.of("""
+            <manifest xmlns:adlcp="urn:adlcp_v1p3">
+              <schema>ADL <![CDATA[SC]]><b>ORM</b></schema>
+              <schemaversion>1.2</schemaversion><schemaversion>2004</schemaversion>
+            </manifest>
+            """, ModuleType.SCORM_12),
+        Arguments.of("""
+            <manifest xmlns:x="urn:metadata">
+              <x:schema>ADL SCORM</x:schema><schemaversion>2004</schemaversion>
+              <child xmlns:adlcp="urn:adlcp_v1p3"/>
+            </manifest>
+            """, ModuleType.SCORM_12),
+        Arguments.of("""
+            <manifest><schema>ADL SCORM extra</schema><schemaversion>2004</schemaversion></manifest>
+            """, ModuleType.SCORM_12),
+        Arguments.of("""
+            <manifest xmlns:adlcp="urn:adlcp_v1p3">
+              <schema>ADL SCORM</schema><schemaversion>1.20</schemaversion>
+            </manifest>
+            """, ModuleType.SCORM_2004),
+        Arguments.of("""
+            <manifest><schemaversion>20<![CDATA[04]]> 3rd Edition</schemaversion>
+              <schema>adl scorm</schema></manifest>
+            """, ModuleType.SCORM_2004),
+        Arguments.of("""
             <?xml version="1.0" encoding="UTF-8"?>
             <manifest>
               <metadata>
@@ -99,6 +123,16 @@ class ScormVersionDetectorTest {
 
     ModuleType result = ScormVersionDetector.detectScormVersion(fileAccess);
     assertEquals(expectedType, result);
+  }
+
+  @Test
+  void rejectsMalformedTailAfterConclusiveVersion() {
+    MockFileAccess files = new MockFileAccess("root/path");
+    files.setFileContents("""
+        <manifest><schema>ADL SCORM</schema><schemaversion>2004</schemaversion>
+          <resources></manifest>
+        """);
+    assertThrows(SAXException.class, () -> ScormVersionDetector.detectScormVersion(files));
   }
 
   private static class MockFileAccess implements FileAccess {
