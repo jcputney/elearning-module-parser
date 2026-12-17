@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import dev.jcputney.elearning.parser.api.ModuleParser;
 import dev.jcputney.elearning.parser.api.ModuleParserFactory;
+import dev.jcputney.elearning.parser.enums.ModuleType;
 import dev.jcputney.elearning.parser.exception.ModuleDetectionException;
 import dev.jcputney.elearning.parser.impl.access.ZipFileAccess;
 import dev.jcputney.elearning.parser.impl.factory.DefaultModuleParserFactory;
@@ -26,6 +27,15 @@ import java.io.IOException;
 import org.junit.jupiter.api.Test;
 
 class ModuleParserFactoryTest {
+
+  @Test
+  void parseZipUsingPackageDocumentationExample() throws Exception {
+    try (var zip = new ZipFileAccess("src/test/resources/modules/zips/scorm12.zip")) {
+      var factory = new DefaultModuleParserFactory(zip);
+      var metadata = factory.parseModule();
+      assertEquals(ModuleType.SCORM_12, metadata.getModuleType());
+    }
+  }
 
   @Test
   void getScorm2004Parser() throws IOException, ModuleDetectionException {
