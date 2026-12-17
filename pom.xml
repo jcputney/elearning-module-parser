@@ -6,7 +6,7 @@
   <version>1.2.4-SNAPSHOT</version>
   <name>eLearning Parser for Java</name>
 
-  <description>A library for parsing eLearning module configuration files and packages</description>
+  <description>Parse and validate SCORM 1.2, SCORM 2004, AICC, cmi5 and xAPI course packages on Java 17+</description>
   <url>https://github.com/elearnkit/elearning-parser-java</url>
 
   <scm>
