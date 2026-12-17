@@ -17,14 +17,18 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Tests for the {@link ZipFileAccess} class.
@@ -349,33 +353,20 @@ class ZipFileAccessTest {
   }
 
   @Test
-  void listFiles_withNestedRootDirectory_stripsRootPrefix() throws IOException {
-    // Test with a ZIP that has all files in a nested directory
-    String testZipPath = "/Users/putneyj/Library/CloudStorage/GoogleDrive-jputney@noverant.com/Shared drives/SCORM Modules/testClose.zip";
-    File testFile = new File(testZipPath);
-
-    // Only run this test if the file exists (allows tests to pass in CI)
-    if (!testFile.exists()) {
-      return;
+  void listFiles_withNestedRootDirectory_stripsRootPrefix(@TempDir Path dir) throws IOException {
+    Path archive = dir.resolve("course.zip");
+    try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(archive))) {
+      for (String entry : List.of("course/imsmanifest.xml", "course/index.html")) {
+        zip.putNextEntry(new ZipEntry(entry));
+        zip.write("fixture".getBytes(StandardCharsets.UTF_8));
+        zip.closeEntry();
+      }
     }
 
-    try (ZipFileAccess nestedZipAccess = new ZipFileAccess(testZipPath)) {
-      String rootPath = nestedZipAccess.getRootPath();
-
-      // Should detect "testClose" as root
-      assertEquals("testClose", rootPath, "Should detect nested directory as root");
-
-      List<String> files = nestedZipAccess.listFiles("");
-
-      // All returned paths should NOT include the "testClose/" prefix
-      for (String file : files) {
-        assertFalse(file.startsWith("testClose/"),
-            "File '" + file + "' should not include root prefix 'testClose/'");
-      }
-
-      // Should be able to find imsmanifest.xml directly (without testClose/ prefix)
-      assertTrue(files.contains("imsmanifest.xml"),
-          "Should find 'imsmanifest.xml' directly, not 'testClose/imsmanifest.xml'. Got: " + files);
+    try (ZipFileAccess nested = new ZipFileAccess(archive.toString())) {
+      assertEquals("course", nested.getRootPath());
+      assertEquals(List.of("imsmanifest.xml", "index.html"),
+          nested.listFiles("").stream().sorted().toList());
     }
   }
 }
