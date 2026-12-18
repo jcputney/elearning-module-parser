@@ -34,14 +34,14 @@ The library is published to Maven Central.
 <dependency>
    <groupId>dev.jcputney</groupId>
    <artifactId>elearning-module-parser</artifactId>
-   <version>1.2.3</version>
+   <version>1.2.4</version>
 </dependency>
 ```
 
 ### Gradle (Kotlin DSL)
 
 ```kotlin
-implementation("dev.jcputney:elearning-module-parser:1.2.3")
+implementation("dev.jcputney:elearning-module-parser:1.2.4")
 ```
 
 ### Optional dependencies
