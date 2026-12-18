@@ -264,8 +264,9 @@ Guidelines:
 
 ### Cross-language conformance
 
-Java defines the gold standard for complete parser output. Protocol 4 serializes
-the entire default `parseAndValidate()` result, including nested manifests,
+The shared specification defines the expected JSON for each test case.
+For protocol 4, the adapter serializes the entire default `parseAndValidate()`
+result, including nested manifests,
 derived metadata, validation messages and suggested fixes. A change to the
 serialized result requires explicit review of the corresponding full records
 in the specification. Preserve protocol 3 checks for convenience getters
