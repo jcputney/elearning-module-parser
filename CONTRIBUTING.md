@@ -103,6 +103,27 @@ Run tests locally before submitting:
 mvn test
 ```
 
+### Profile Java parser stages
+
+Use a JDK 17 checkout and the Maven wrapper. Run the benchmark separately
+from unit tests. The benchmark profile skips Surefire.
+
+```bash
+./mvnw -Pbenchmark test-compile dependency:build-classpath -Dmdep.outputFile=target/benchmark.cp
+java -cp "target/test-classes:target/classes:$(cat target/benchmark.cp)" \
+  org.openjdk.jmh.Main Scorm12StagesBenchmark -prof gc -rf json -rff target/stages.json \
+  -jvmArgs '-Xms256m -Xmx512m'
+```
+
+The benchmark uses a bundled SCORM 1.2 ZIP, two forks and one thread.
+JMH reports time in milliseconds per operation and normalized allocations in
+bytes per operation. Opening and detecting includes closing the ZIP. Manifest
+parsing reads from an open ZIP. Validation and metadata extraction use a
+preparsed manifest. Serialization includes conversion to a sorted JSON tree.
+The full response starts with opening the ZIP and ends with protocol 4 JSON
+and archive close. JVM startup and interprocess communication are outside
+that measurement. Independent stage scores should not be added together.
+
 ### Documentation
 
 - Add Javadoc for all public classes and methods.

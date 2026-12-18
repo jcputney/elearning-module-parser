@@ -1,5 +1,6 @@
 name: Parser specification
 on:
+  workflow_call:
   push:
     branches: [main]
   pull_request:
@@ -17,6 +18,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: elearnkit/elearning-parser-spec@a2ac8344c8735c4af4e8c176946b2460fd43f30d # v0.3.0-draft.1
+      - name: Require public API documentation
+        run: ./mvnw -B -ntp -DskipTests -Dmaven.javadoc.failOnWarnings=true -Ddoclint=all clean javadoc:javadoc
+      - uses: elearnkit/elearning-parser-spec@18a0cb26541ab2b2a072f55dd43adff56cfa0acd # v0.6.0-draft.6
         with:
           implementation: Java

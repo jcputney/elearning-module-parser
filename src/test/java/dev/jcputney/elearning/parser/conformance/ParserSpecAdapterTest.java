@@ -7,9 +7,11 @@ package dev.jcputney.elearning.parser.conformance;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.jcputney.elearning.parser.parsers.Scorm12StagesBenchmark;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.zip.ZipEntry;
@@ -23,6 +25,23 @@ class ParserSpecAdapterTest {
 
   @TempDir
   Path root;
+
+  @Test
+  void stageBenchmarksReturnTheProtocolFourResponse() throws Exception {
+    var benchmark = new Scorm12StagesBenchmark();
+    benchmark.archive = Path.of("src/test/resources/modules/zips/scorm12.zip")
+        .toAbsolutePath().toString();
+    var request = JSON.createObjectNode().put("path", benchmark.archive).put("protocol", 4);
+    String expected = ParserSpecAdapter.response(request);
+    assertTrue(JSON.readTree(expected).hasNonNull("metadata"));
+    benchmark.setup();
+    try {
+      assertEquals(expected, benchmark.serialize());
+      assertEquals(expected, benchmark.fullResponse());
+    } finally {
+      benchmark.close();
+    }
+  }
 
   @Test
   void rejectsInvalidRequests() throws Exception {
@@ -67,10 +86,31 @@ class ParserSpecAdapterTest {
   }
 
   @Test
+  void fullResponseIncludesTheManifestAndAllValidationProperties() throws Exception {
+    var request = JSON.createObjectNode().put("path", root.toString()).put("protocol", 4);
+    assertEquals("{\"error\":\"DETECTION\",\"validation\":null}", ParserSpecAdapter.response(request));
+    Files.writeString(root.resolve("tincan.xml"), """
+        <tincan xmlns="http://projecttincan.com/tincan.xsd">
+          <activities><activity id="urn:lesson" type="urn:course">
+            <name lang="fr">Été</name><launch>lesson.html</launch>
+          </activity></activities>
+        </tincan>
+        """);
+    String wire = ParserSpecAdapter.response(request);
+    var tree = JSON.readTree(wire);
+    assertEquals("Été", tree.at("/metadata/manifest/activities/0/names/0/value").textValue());
+    assertEquals(JSON.nullNode(), tree.at("/metadata/manifest/activities/0/descriptions"));
+    assertEquals("urn:lesson", tree.at("/metadata/launchActivityId").textValue());
+    assertEquals("{\"allIssues\":[],\"errors\":[],\"valid\":true,\"warnings\":[]}",
+        tree.required("validation").toString());
+    assertEquals(wire, ParserSpecAdapter.response(request));
+  }
+
+  @Test
   void rejectsUnsupportedProtocols() {
     var request = JSON.createObjectNode().put("path", root.toString());
     assertThrows(IllegalArgumentException.class,
-        () -> ParserSpecAdapter.handle(request.put("protocol", 3)));
+        () -> ParserSpecAdapter.handle(request.put("protocol", 5)));
     assertThrows(IllegalArgumentException.class,
         () -> ParserSpecAdapter.handle(request.put("protocol", "2")));
   }
@@ -120,6 +160,53 @@ class ParserSpecAdapterTest {
     assertEquals(JSON.readTree("false"), result.required("xapiEnabled"));
     assertEquals(JSON.readTree("false"), result.required("multipleLaunchableUnits"));
     assertFalse(parse(root).has("durationSeconds"));
+  }
+
+  @Test
+  void reportsRelativeSourceForFatalIssuesOnlyOnProtocolThree() throws Exception {
+    Files.writeString(root.resolve("tincan.xml"), """
+        <tincan xmlns="http://projecttincan.com/tincan.xsd">
+          <activities><activity id="https://example.org/lesson" type="https://example.org/type">
+            <name lang="en">Map</name>
+          </activity></activities>
+        </tincan>
+        """);
+    assertEquals(JSON.readTree("""
+        [{"code":"XAPI_MISSING_LAUNCH_URL","severity":"ERROR","location":"tincan.xml"}]
+        """), latest().required("diagnostics"));
+    assertFalse(extended(root).has("diagnostics"));
+  }
+
+  @Test
+  void readsLocalizedLaunchesAndOnlyTheNamespacedExtensions() throws Exception {
+    Files.writeString(root.resolve("tincan.xml"), """
+        <tincan xmlns="http://projecttincan.com/tincan.xsd"
+            xmlns:e="https://elearnkit.dev/ns/tincan">
+          <activities><activity id="https://example.org/lesson" type="https://example.org/type">
+            <name lang="en">Map</name>
+            <launch>index.html</launch><launch lang="fr">carte.html</launch>
+            <e:extensions>
+              <extension key="other">skip</extension>
+              <e:extension key="https://example.org/topic"> Maps &amp; routes </e:extension>
+              <e:extension key="  ">skip</e:extension>
+            </e:extensions>
+          </activity></activities>
+        </tincan>
+        """);
+    var result = latest();
+    assertEquals("index.html", result.required("launchUrl").textValue());
+    assertEquals(JSON.readTree("""
+        {"und":"index.html","fr":"carte.html"}
+        """), result.at("/details/localizedLaunches"));
+    assertEquals(JSON.readTree("""
+        {"https://example.org/topic":"Maps & routes"}
+        """), result.at("/details/extensions"));
+    assertFalse(extended(root).required("details").has("extensions"));
+  }
+
+  private JsonNode latest() throws Exception {
+    var request = JSON.createObjectNode().put("path", root.toString()).put("protocol", 3);
+    return JSON.readTree(JSON.writeValueAsBytes(ParserSpecAdapter.handle(request)));
   }
 
   private JsonNode extended(Path path) throws Exception {

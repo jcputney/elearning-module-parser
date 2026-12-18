@@ -11,6 +11,7 @@
 package dev.jcputney.elearning.parser.output.metadata.xapi;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.jcputney.elearning.parser.enums.ModuleEditionType;
 import dev.jcputney.elearning.parser.enums.ModuleType;
 import dev.jcputney.elearning.parser.input.xapi.tincan.TincanActivity;
@@ -107,6 +108,20 @@ public class XapiMetadata extends ModuleMetadata<TincanManifest> {
       }
     }
     return languageMap;
+  }
+
+  /**
+   * Returns the first activity's launch URLs by language. Untagged launches use "und".
+   * A later launch for the same language replaces the earlier entry in this map only.
+   *
+   * @return an immutable language map
+   */
+  @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+  public Map<String, String> getLocalizedLaunches() {
+    return Optional.ofNullable(getManifest())
+        .flatMap(TincanManifest::launchActivity)
+        .map(activity -> Map.copyOf(toLanguageMap(activity.getLaunches())))
+        .orElseGet(Map::of);
   }
 
   /**

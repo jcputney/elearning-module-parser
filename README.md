@@ -34,14 +34,14 @@ The library is published to Maven Central.
 <dependency>
    <groupId>dev.jcputney</groupId>
    <artifactId>elearning-module-parser</artifactId>
-   <version>1.2.2</version>
+   <version>1.2.4</version>
 </dependency>
 ```
 
 ### Gradle (Kotlin DSL)
 
 ```kotlin
-implementation("dev.jcputney:elearning-module-parser:1.2.2")
+implementation("dev.jcputney:elearning-module-parser:1.2.4")
 ```
 
 ### Optional dependencies
@@ -94,6 +94,9 @@ try(ZipFileAccess access = new ZipFileAccess("path/to/module.zip")) {
 - **xAPI/TinCan** uses the first activity in `tincan.xml` for the launch URL, identifier,
   activity type, and localized names and descriptions. The parser retains all activities.
   A later activity cannot supply a missing launch URL for the first.
+  `XapiMetadata.getLocalizedLaunches()` maps first-activity launch alternatives by language.
+  `TincanActivity.getExtensions()` exposes optional text values declared using the
+  [eLearnKit extension convention](https://github.com/elearnkit/elearning-parser-spec/blob/18a0cb26541ab2b2a072f55dd43adff56cfa0acd/specification/contract.md).
 
 Both SCORM editions load external metadata even when resource file checks are disabled (the
 default). Enable checks with `-Delearning.parser.validateFileExists=true`. A file without an
@@ -261,6 +264,21 @@ Guidelines:
 
 ### Cross-language conformance
 
+The shared specification defines the expected JSON for each test case.
+For protocol 4, the adapter serializes the entire default `parseAndValidate()`
+result, including nested manifests,
+derived metadata, validation messages and suggested fixes. A change to the
+serialized result requires explicit review of the corresponding full records
+in the specification. Preserve protocol 3 checks for convenience getters
+excluded from Jackson serialization.
+
+The adapter registers Jackson's `JavaTimeModule`, disables
+`WRITE_DATES_AS_TIMESTAMPS` and `STRIP_TRAILING_BIGDECIMAL_ZEROES`, and enables
+`WRITE_PROPERTIES_SORTED` on the JSON tree. This gives stable object order across
+JVM launches while retaining array order and decimal scale. A plain application
+`ObjectMapper` can produce a different byte sequence. A fatal parse returns its
+error category and the complete validation result when available.
+
 The test-only Java adapter runs the shared [elearning-parser-spec](https://github.com/elearnkit/elearning-parser-spec)
 cases against directories and ZIPs using the default parser settings. With Java 17+ and
 Python 3.11+ on Linux or macOS, run these commands from the project root.
@@ -337,3 +355,10 @@ Oracle does not sponsor or endorse this independent project.
 [java-badge]: https://img.shields.io/badge/java-17%2B-blue.svg
 
 [java-link]: https://adoptium.net/
+
+## Maintainer release
+
+Update the POM version, SCM tag, installation examples and issue template in a release PR.
+After checks and review, tag its merge commit with the matching `vX.Y.Z` and run
+**Release** on that tag. Verify Maven Central and the GitHub release before opening
+the next snapshot PR with the SCM tag reset to `HEAD`.

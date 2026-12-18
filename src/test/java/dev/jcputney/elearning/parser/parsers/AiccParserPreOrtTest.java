@@ -13,6 +13,8 @@ package dev.jcputney.elearning.parser.parsers;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.jcputney.elearning.parser.impl.access.LocalFileAccess;
@@ -45,6 +47,12 @@ class AiccParserPreOrtTest {
     var auIds = metadata.getAssignableUnitIds();
     assertTrue(auIds.contains("A1"));
     assertTrue(auIds.contains("A2"));
+
+    // A trailing empty row has an ID but no File_Name. Preserve positional alignment.
+    var names = metadata.getAssignableUnitNames();
+    assertEquals(auIds.size(), names.size());
+    assertNull(names.get(auIds.indexOf("")));
+    assertThrows(UnsupportedOperationException.class, () -> names.add("changed"));
 
     // Prerequisites summary
     int edgeCount = metadata.getPrerequisitesEdgeCount();

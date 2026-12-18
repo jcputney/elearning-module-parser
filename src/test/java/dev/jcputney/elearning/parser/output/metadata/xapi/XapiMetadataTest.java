@@ -11,6 +11,8 @@
 
 package dev.jcputney.elearning.parser.output.metadata.xapi;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import dev.jcputney.elearning.parser.enums.ModuleEditionType;
 import dev.jcputney.elearning.parser.enums.ModuleType;
 import dev.jcputney.elearning.parser.input.xapi.tincan.TincanActivity;
@@ -93,5 +95,18 @@ class XapiMetadataTest {
     assertThat(metadata.getLaunchActivityId()).isNull();
     assertThat(metadata.getLocalizedNames()).isEmpty();
     assertThat(metadata.getLocalizedDescriptions()).isEmpty();
+  }
+
+  @Test
+  void localizedLaunchesSurviveTypedJsonRoundTrip() throws Exception {
+    var first = new TincanActivity();
+    first.setId("https://example.org/course");
+    first.setNames(List.of(new SimpleLangString("Course", "en")));
+    first.setLaunches(List.of(new SimpleLangString("index.html", "en")));
+    var metadata = new XapiMetadata(new TincanManifest(List.of(first)));
+    var mapper = new ObjectMapper().registerModule(new JavaTimeModule());
+    var copy = mapper.readValue(mapper.writeValueAsBytes(metadata), XapiMetadata.class);
+    assertThat(copy.getLocalizedLaunches()).containsEntry("en", "index.html");
+    assertThat(copy).isEqualTo(metadata);
   }
 }

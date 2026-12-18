@@ -70,6 +70,23 @@ public final class XmlParsingUtils {
    * Constructed once at class load time to avoid the overhead of repeated XmlMapper creation.
    */
   private static final XmlMapper XML_MAPPER = createConfiguredXmlMapper();
+  private static final XMLInputFactory INPUT_FACTORY = createInputFactory();
+
+  private static XMLInputFactory createInputFactory() {
+    XMLInputFactory factory = XMLInputFactory.newFactory();
+    factory.setProperty(XMLInputFactory.IS_NAMESPACE_AWARE, true);
+    factory.setProperty(XMLInputFactory.IS_VALIDATING, false);
+    factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
+    factory.setProperty(XMLInputFactory.SUPPORT_DTD, false);
+    return factory;
+  }
+
+  // StAX providers need not support concurrent factory calls. Parsing uses independent readers.
+  private static XMLStreamReader createReader(StringReader input) throws XMLStreamException {
+    synchronized (INPUT_FACTORY) {
+      return INPUT_FACTORY.createXMLStreamReader(input);
+    }
+  }
 
   /**
    * Utility class containing methods and logic for processing and parsing XML data. This class is
@@ -198,15 +215,9 @@ public final class XmlParsingUtils {
     String sanitizedXml = sanitizeXmlContent(xmlContent);
 
     try {
-      XMLInputFactory factory = XMLInputFactory.newFactory();
-      factory.setProperty(XMLInputFactory.IS_NAMESPACE_AWARE, true);
-      factory.setProperty(XMLInputFactory.IS_VALIDATING, false);
-      factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
-      factory.setProperty(XMLInputFactory.SUPPORT_DTD, false);
-
       XmlMapper xmlMapper = XML_MAPPER;
       try (StringReader stringReader = new StringReader(sanitizedXml)) {
-        XMLStreamReader reader = factory.createXMLStreamReader(stringReader);
+        XMLStreamReader reader = createReader(stringReader);
         try {
           return xmlMapper.readValue(reader, clazz);
         } finally {

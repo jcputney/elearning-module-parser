@@ -14,7 +14,14 @@ on:
   pull_request:
 
 jobs:
+  conformance:
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/parser-spec.yml
   test-build:
+    needs: conformance
+    if: >-
+      !cancelled() && (needs.conformance.result == 'success' ||
+      (github.event_name == 'pull_request' && needs.conformance.result == 'skipped'))
     runs-on: ubuntu-latest
     permissions:
       actions: read
