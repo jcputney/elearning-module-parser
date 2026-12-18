@@ -10,7 +10,7 @@ verification and attestation. The GitHub release includes the JSON and XML SBOMs
 SHA256SUMS, including the checksum of the Central JAR.
 
 To check the public release, run the following in an empty directory with
-`version` set to the published Maven version, for example `version=1.2.3`.
+`version` set to the published Maven version, for example `version=1.2.4`.
 
 ```sh
 artifact=elearning-module-parser
